@@ -21,16 +21,16 @@ produces a Garmin-compatible FIT activity.
 
 | Platform | Status |
 |---|---|
-| macOS | Working; distributed builds are currently unsigned |
+| macOS | Working; release builds are signed and notarized |
 | Windows | Shared implementation exists; hardware and installer validation remain |
 | Linux | Not supported |
 
 ## Install
 
 Download the latest macOS build from
-[Releases](https://github.com/sergioclemente/TrainerPro/releases). Because the
-build is unsigned, first launch requires right-clicking the application and
-choosing **Open**. Windows packages similarly show an unknown-publisher warning.
+[Releases](https://github.com/sergioclemente/TrainerPro/releases). The macOS
+DMG is signed and notarized by Apple and opens normally. Windows packages are
+not yet signed and show an unknown-publisher warning.
 
 ## Architecture
 
