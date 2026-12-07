@@ -108,6 +108,41 @@ A `v*` tag triggers `.github/workflows/release.yml`, which builds unsigned
 macOS and Windows packages and attaches them to a draft GitHub release. Signing
 and notarization credentials remain maintainer responsibilities.
 
+### Signed macOS release (local)
+
+Requires a **Developer ID Application** certificate in the login keychain
+(`security find-identity -v -p codesigning`) and, once per machine, stored
+notarization credentials using an app-specific password from
+[account.apple.com](https://account.apple.com):
+
+```sh
+xcrun notarytool store-credentials trainerpro-notary \
+  --apple-id <apple-id> --team-id <team-id>
+```
+
+1. Set the same version in `package.json` and `backend/tauri.conf.json`, merge
+   to `main`, and build from a clean `main` checkout.
+2. Build a signed universal bundle. Signing enables the hardened runtime;
+   `backend/Entitlements.plist` grants the microphone entitlement it requires.
+
+   ```sh
+   APPLE_SIGNING_IDENTITY="Developer ID Application: <name> (<team-id>)" \
+     npm run tauri build -- --target universal-apple-darwin --bundles app,dmg
+   ```
+
+3. Notarize and staple the DMG, then confirm Gatekeeper accepts it:
+
+   ```sh
+   DMG=target/universal-apple-darwin/release/bundle/dmg/TrainerPro_<version>_universal.dmg
+   xcrun notarytool submit "$DMG" --keychain-profile trainerpro-notary --wait
+   xcrun stapler staple "$DMG"
+   spctl -a -t open --context context:primary-signature -vv "$DMG"
+   ```
+
+4. Push a `v<version>` tag on `main`. When the release workflow finishes,
+   replace its unsigned macOS DMG on the draft release with the stapled one
+   (`gh release upload v<version> "$DMG" --clobber`), then publish the draft.
+
 Packaged Tauri builds, including QA and release CI, fetch the pinned voice models
 through the shared pre-build hook before compiling the frontend. Downloads need
 network access on a clean checkout; verified local assets are reused offline.
