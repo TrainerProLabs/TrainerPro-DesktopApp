@@ -116,5 +116,8 @@ fn main() {
         ])
         .build(tauri::generate_context!())
         .expect("error while building TrainerPro")
-        .run(|app, event| commands::mini_hud::on_run_event(app, &event));
+        .run(|_app, _event| {
+            #[cfg(target_os = "macos")]
+            commands::mini_hud::on_run_event(_app, &_event);
+        });
 }

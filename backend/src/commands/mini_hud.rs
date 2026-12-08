@@ -7,9 +7,9 @@
 //! main window, closing it brings the main window back, and the two windows
 //! close together.
 
-use tauri::{
-    AppHandle, LogicalSize, Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent,
-};
+#[cfg(target_os = "macos")]
+use tauri::RunEvent;
+use tauri::{AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 
 use crate::app_error::AppError;
 
@@ -133,7 +133,9 @@ pub fn couple_windows(app: &AppHandle) {
 }
 
 /// Clicking the Dock icon means "show me TrainerPro": the full window, with
-/// the HUD dismissed, whether the HUD was showing or hidden.
+/// the HUD dismissed, whether the HUD was showing or hidden. `Reopen` exists
+/// only on macOS.
+#[cfg(target_os = "macos")]
 pub fn on_run_event(app: &AppHandle, event: &RunEvent) {
     if let RunEvent::Reopen { .. } = event {
         if app.get_webview_window(HUD_WINDOW_LABEL).is_some() {
