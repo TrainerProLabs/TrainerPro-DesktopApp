@@ -2032,6 +2032,16 @@ html.hud-window #root {
   color: var(--fg);
   cursor: default;
 }
+/* The cells and the control bar that slides over their labels. The bar is
+   clipped here, so it never covers the target strip below. */
+.hud-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .hud-cells {
   display: grid;
   align-items: start;

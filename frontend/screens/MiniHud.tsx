@@ -244,14 +244,131 @@ export default function MiniHud() {
       onDoubleClick={backToPlayer}
       data-tauri-drag-region
     >
-      <div
-        className="hud-cells"
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, view.cells.length)}, minmax(0, 1fr))` }}
-        data-tauri-drag-region
-      >
-        {view.cells.map((cell, i) => (
-          <Cell key={i} cell={cell} last={i === intervalCellIndex} {...cellClick(i)} />
-        ))}
+      <div className="hud-main" data-tauri-drag-region>
+        <div
+          className="hud-cells"
+          style={{ gridTemplateColumns: `repeat(${Math.max(1, view.cells.length)}, minmax(0, 1fr))` }}
+          data-tauri-drag-region
+        >
+          {view.cells.map((cell, i) => (
+            <Cell key={i} cell={cell} last={i === intervalCellIndex} {...cellClick(i)} />
+          ))}
+        </div>
+
+        <div className="hud-bar" onDoubleClick={(e) => e.stopPropagation()}>
+          <button className="hud-btn" type="button" aria-label="Back to full Player" onClick={backToPlayer}>
+            <ExpandIcon />
+          </button>
+          {view.status !== null && view.mode !== "done" ? (
+            <span className="hud-status" role="status" style={{ color: view.status.color }}>
+              {view.status.text}
+            </span>
+          ) : view.mode === "done" ? (
+            <>
+              <span className="hud-status" style={{ color: view.status?.color }}>
+                {view.status?.text}
+              </span>
+              <button className="hud-btn hud-primary hud-primary-done" type="button" onClick={backToPlayer}>
+                {/* Until the activity is recorded there is no summary to promise. */}
+                {player === null ? "Open summary" : "Open Player"}
+              </button>
+            </>
+          ) : (
+            <>
+              {view.paused ? (
+                <button
+                  className="hud-btn hud-primary"
+                  type="button"
+                  aria-label="Resume ride"
+                  onClick={() => act(playerActions.resumeRide())}
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                    <path d="M8 4.5v15l12-7.5z" />
+                  </svg>
+                  <span>resume</span>
+                </button>
+              ) : (
+                <button
+                  className="hud-btn"
+                  type="button"
+                  aria-label={view.mode === "ready" ? "Start ride" : "Pause ride"}
+                  onClick={() =>
+                    act(view.mode === "ready" ? playerActions.startRide() : playerActions.pauseRide())
+                  }
+                >
+                  {view.mode === "ready" ? (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <path d="M7 4.5v15l12-7.5z" />
+                    </svg>
+                  ) : (
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                      <rect x="6" y="4.5" width="4" height="15" rx="1" />
+                      <rect x="14" y="4.5" width="4" height="15" rx="1" />
+                    </svg>
+                  )}
+                </button>
+              )}
+              <button
+                className="hud-btn"
+                type="button"
+                aria-label="Skip to next interval"
+                disabled={view.mode === "ready"}
+                onClick={() => act(playerActions.skipSegment())}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M5 4.5v15l10-7.5z" />
+                  <rect x="17" y="4.5" width="3" height="15" rx="1" />
+                </svg>
+              </button>
+              <span className="hud-intensity">
+                <button
+                  className="hud-btn"
+                  type="button"
+                  aria-label="Decrease intensity"
+                  disabled={!view.ergEnabled || player === null}
+                  onClick={() => player && act(playerActions.setIntensity(player.intensity - 0.01))}
+                >
+                  −
+                </button>
+                <span
+                  className="hud-intensity-value"
+                  style={{ color: view.intensityPct !== 100 ? "#d29922" : undefined }}
+                >
+                  {view.intensityPct}%
+                </span>
+                <button
+                  className="hud-btn"
+                  type="button"
+                  aria-label="Increase intensity"
+                  disabled={!view.ergEnabled || player === null}
+                  onClick={() => player && act(playerActions.setIntensity(player.intensity + 0.01))}
+                >
+                  +
+                </button>
+              </span>
+              <button
+                className={`hud-btn hud-erg ${view.ergEnabled ? "on" : "off"}`}
+                type="button"
+                aria-pressed={view.ergEnabled}
+                aria-label={view.ergEnabled ? "ERG mode on" : "ERG mode off"}
+                onClick={() => act(playerActions.setErg(!view.ergEnabled))}
+              >
+                ERG
+              </button>
+              <button
+                className="hud-btn"
+                type="button"
+                aria-label="Hide HUD; the Dock icon brings TrainerPro back"
+                title="Hide HUD (Dock icon brings TrainerPro back)"
+                onClick={hideHud}
+              >
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M5 9l7 7 7-7" />
+                </svg>
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {view.strip !== null && (
@@ -268,120 +385,6 @@ export default function MiniHud() {
         </div>
       )}
 
-      <div className="hud-bar" onDoubleClick={(e) => e.stopPropagation()}>
-        <button className="hud-btn" type="button" aria-label="Back to full Player" onClick={backToPlayer}>
-          <ExpandIcon />
-        </button>
-        {view.status !== null && view.mode !== "done" ? (
-          <span className="hud-status" role="status" style={{ color: view.status.color }}>
-            {view.status.text}
-          </span>
-        ) : view.mode === "done" ? (
-          <>
-            <span className="hud-status" style={{ color: view.status?.color }}>
-              {view.status?.text}
-            </span>
-            <button className="hud-btn hud-primary hud-primary-done" type="button" onClick={backToPlayer}>
-              {/* Until the activity is recorded there is no summary to promise. */}
-              {player === null ? "Open summary" : "Open Player"}
-            </button>
-          </>
-        ) : (
-          <>
-            {view.paused ? (
-              <button
-                className="hud-btn hud-primary"
-                type="button"
-                aria-label="Resume ride"
-                onClick={() => act(playerActions.resumeRide())}
-              >
-                <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                  <path d="M8 4.5v15l12-7.5z" />
-                </svg>
-                <span>resume</span>
-              </button>
-            ) : (
-              <button
-                className="hud-btn"
-                type="button"
-                aria-label={view.mode === "ready" ? "Start ride" : "Pause ride"}
-                onClick={() =>
-                  act(view.mode === "ready" ? playerActions.startRide() : playerActions.pauseRide())
-                }
-              >
-                {view.mode === "ready" ? (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <path d="M7 4.5v15l12-7.5z" />
-                  </svg>
-                ) : (
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                    <rect x="6" y="4.5" width="4" height="15" rx="1" />
-                    <rect x="14" y="4.5" width="4" height="15" rx="1" />
-                  </svg>
-                )}
-              </button>
-            )}
-            <button
-              className="hud-btn"
-              type="button"
-              aria-label="Skip to next interval"
-              disabled={view.mode === "ready"}
-              onClick={() => act(playerActions.skipSegment())}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-                <path d="M5 4.5v15l10-7.5z" />
-                <rect x="17" y="4.5" width="3" height="15" rx="1" />
-              </svg>
-            </button>
-            <span className="hud-intensity">
-              <button
-                className="hud-btn"
-                type="button"
-                aria-label="Decrease intensity"
-                disabled={!view.ergEnabled || player === null}
-                onClick={() => player && act(playerActions.setIntensity(player.intensity - 0.01))}
-              >
-                −
-              </button>
-              <span
-                className="hud-intensity-value"
-                style={{ color: view.intensityPct !== 100 ? "#d29922" : undefined }}
-              >
-                {view.intensityPct}%
-              </span>
-              <button
-                className="hud-btn"
-                type="button"
-                aria-label="Increase intensity"
-                disabled={!view.ergEnabled || player === null}
-                onClick={() => player && act(playerActions.setIntensity(player.intensity + 0.01))}
-              >
-                +
-              </button>
-            </span>
-            <button
-              className={`hud-btn hud-erg ${view.ergEnabled ? "on" : "off"}`}
-              type="button"
-              aria-pressed={view.ergEnabled}
-              aria-label={view.ergEnabled ? "ERG mode on" : "ERG mode off"}
-              onClick={() => act(playerActions.setErg(!view.ergEnabled))}
-            >
-              ERG
-            </button>
-            <button
-              className="hud-btn"
-              type="button"
-              aria-label="Hide HUD; the Dock icon brings TrainerPro back"
-              title="Hide HUD (Dock icon brings TrainerPro back)"
-              onClick={hideHud}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <path d="M5 9l7 7 7-7" />
-              </svg>
-            </button>
-          </>
-        )}
-      </div>
 
       <div className="hud-progress" aria-hidden="true">
         <div

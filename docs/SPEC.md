@@ -111,7 +111,8 @@ the cells always shows the interval's target watts, which include intensity,
 and its cadence target when it has one; an open interval reads `open` and ERG
 off turns the line amber. In the interval's last five seconds, when the clock
 turns amber, the line also previews the next interval's starting watts at the
-current intensity, or `next open`. ERG off and an open interval are named in
+current intensity, or `next open`; for absolute-watt (ERG-file) workouts the
+preview still applies intensity, which the trainer does not. ERG off and an open interval are named in
 the watts label; intensity shows in the control bar. It parks in the screen's top-right corner and can be dragged. The HUD
 is a mode, not a second app: closing either window closes or restores the
 other, the Dock icon always brings the full window back, and a paired
