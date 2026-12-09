@@ -79,6 +79,11 @@ pub struct PlayerState {
     pub intensity: f64,
     pub target_power_w: Option<u16>,
     pub target_cadence_rpm: Option<u16>,
+    /// Averages over the current workout-segment attempt so far, from the
+    /// same accumulator that produces its `WorkoutSegmentResult`.
+    pub seg_average_power_w: Option<u16>,
+    pub seg_average_cadence_rpm: Option<u16>,
+    pub seg_average_heart_rate_bpm: Option<u16>,
     pub average_power_w: Option<u16>,
     /// Live session totals, mirroring the post-ride numbers.
     /// `None` until there is data to compute them from.
@@ -110,6 +115,7 @@ pub struct WorkoutSegmentResult {
     pub ridden_duration_s: u32,
     pub average_power_w: Option<u16>,
     pub average_cadence_rpm: Option<u16>,
+    pub average_heart_rate_bpm: Option<u16>,
     pub skipped: bool,
 }
 
@@ -129,6 +135,13 @@ struct WorkoutSegmentAccumulator {
     power_n: u32,
     cadence_sum: u64,
     cadence_n: u32,
+    heart_rate_sum: u64,
+    heart_rate_n: u32,
+}
+
+/// Mean of the samples that had a reading; absent readings are not zeros.
+fn sample_mean(sum: u64, n: u32) -> Option<u16> {
+    (n > 0).then(|| (sum / u64::from(n)) as u16)
 }
 
 impl WorkoutSegmentAccumulator {
@@ -136,7 +149,12 @@ impl WorkoutSegmentAccumulator {
         self.ridden_ms = self.ridden_ms.saturating_add(elapsed_ms);
     }
 
-    fn note_sample(&mut self, power_w: Option<u16>, cadence_rpm: Option<u16>) {
+    fn note_sample(
+        &mut self,
+        power_w: Option<u16>,
+        cadence_rpm: Option<u16>,
+        heart_rate_bpm: Option<u16>,
+    ) {
         if let Some(power_w) = power_w {
             self.power_sum += u64::from(power_w);
             self.power_n += 1;
@@ -145,6 +163,22 @@ impl WorkoutSegmentAccumulator {
             self.cadence_sum += u64::from(cadence_rpm);
             self.cadence_n += 1;
         }
+        if let Some(heart_rate_bpm) = heart_rate_bpm {
+            self.heart_rate_sum += u64::from(heart_rate_bpm);
+            self.heart_rate_n += 1;
+        }
+    }
+
+    fn average_power_w(&self) -> Option<u16> {
+        sample_mean(self.power_sum, self.power_n)
+    }
+
+    fn average_cadence_rpm(&self) -> Option<u16> {
+        sample_mean(self.cadence_sum, self.cadence_n)
+    }
+
+    fn average_heart_rate_bpm(&self) -> Option<u16> {
+        sample_mean(self.heart_rate_sum, self.heart_rate_n)
     }
 
     fn take_result(
@@ -162,10 +196,9 @@ impl WorkoutSegmentAccumulator {
             attempt,
             planned_duration_s,
             ridden_duration_s: (completed.ridden_ms / MILLIS_PER_SECOND) as u32,
-            average_power_w: (completed.power_n > 0)
-                .then(|| (completed.power_sum / u64::from(completed.power_n)) as u16),
-            average_cadence_rpm: (completed.cadence_n > 0)
-                .then(|| (completed.cadence_sum / u64::from(completed.cadence_n)) as u16),
+            average_power_w: completed.average_power_w(),
+            average_cadence_rpm: completed.average_cadence_rpm(),
+            average_heart_rate_bpm: completed.average_heart_rate_bpm(),
             skipped,
         }
     }
@@ -277,6 +310,9 @@ pub async fn spawn(
         intensity: settings.intensity_default,
         target_power_w: None,
         target_cadence_rpm: workout.target_cadence_rpm_at(0),
+        seg_average_power_w: None,
+        seg_average_cadence_rpm: None,
+        seg_average_heart_rate_bpm: None,
         average_power_w: None,
         normalized_power_w: None,
         training_stress_score: None,
@@ -743,8 +779,11 @@ impl Runtime {
     }
 
     fn write_sample(&mut self) {
-        self.workout_segment_accumulator
-            .note_sample(self.latest_power_w, self.latest_cadence_rpm);
+        self.workout_segment_accumulator.note_sample(
+            self.latest_power_w,
+            self.latest_cadence_rpm,
+            self.latest_heart_rate_bpm,
+        );
         if let Some(p) = self.latest_power_w {
             self.power_sum += u64::from(p);
             self.power_n += 1;
@@ -820,6 +859,9 @@ impl Runtime {
                 self.last_target_power_w
             },
             target_cadence_rpm: self.current_target_cadence_rpm(),
+            seg_average_power_w: self.workout_segment_accumulator.average_power_w(),
+            seg_average_cadence_rpm: self.workout_segment_accumulator.average_cadence_rpm(),
+            seg_average_heart_rate_bpm: self.workout_segment_accumulator.average_heart_rate_bpm(),
             average_power_w: (self.power_n > 0)
                 .then(|| (self.power_sum / u64::from(self.power_n)) as u16),
             normalized_power_w,
@@ -998,8 +1040,8 @@ mod tests {
     fn workout_segment_result_uses_ridden_time_and_independent_sample_averages() {
         let mut accumulator = WorkoutSegmentAccumulator::default();
         accumulator.note_tick(2_250);
-        accumulator.note_sample(Some(200), Some(88));
-        accumulator.note_sample(Some(220), None);
+        accumulator.note_sample(Some(200), Some(88), Some(140));
+        accumulator.note_sample(Some(220), None, None);
 
         let result = accumulator.take_result("session", 3, 2, 300, true);
 
@@ -1010,6 +1052,7 @@ mod tests {
         assert_eq!(result.ridden_duration_s, 2);
         assert_eq!(result.average_power_w, Some(210));
         assert_eq!(result.average_cadence_rpm, Some(88));
+        assert_eq!(result.average_heart_rate_bpm, Some(140), "readings only");
         assert!(result.skipped);
     }
 
@@ -1017,7 +1060,7 @@ mod tests {
     fn taking_a_workout_segment_result_resets_the_accumulator() {
         let mut accumulator = WorkoutSegmentAccumulator::default();
         accumulator.note_tick(1_000);
-        accumulator.note_sample(Some(250), Some(90));
+        accumulator.note_sample(Some(250), Some(90), Some(150));
         let _ = accumulator.take_result("session", 0, 1, 60, false);
 
         let result = accumulator.take_result("session", 1, 1, 30, false);
@@ -1025,6 +1068,37 @@ mod tests {
         assert_eq!(result.ridden_duration_s, 0);
         assert_eq!(result.average_power_w, None);
         assert_eq!(result.average_cadence_rpm, None);
+        assert_eq!(result.average_heart_rate_bpm, None);
         assert!(!result.skipped);
+    }
+
+    #[test]
+    fn running_averages_match_the_result_the_attempt_produces() {
+        let mut accumulator = WorkoutSegmentAccumulator::default();
+        assert_eq!(accumulator.average_power_w(), None, "nothing ridden yet");
+        accumulator.note_sample(Some(200), Some(90), None);
+        accumulator.note_sample(Some(210), Some(92), Some(150));
+
+        let running = (
+            accumulator.average_power_w(),
+            accumulator.average_cadence_rpm(),
+            accumulator.average_heart_rate_bpm(),
+        );
+        let result = accumulator.take_result("session", 0, 1, 60, false);
+
+        assert_eq!(running, (Some(205), Some(91), Some(150)));
+        assert_eq!(
+            running,
+            (
+                result.average_power_w,
+                result.average_cadence_rpm,
+                result.average_heart_rate_bpm
+            )
+        );
+        assert_eq!(
+            accumulator.average_power_w(),
+            None,
+            "reset after the result"
+        );
     }
 }

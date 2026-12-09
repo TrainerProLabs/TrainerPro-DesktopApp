@@ -1,4 +1,4 @@
-import { type AppError, type PlayerState, ipc } from "../ipc";
+import { type AppError, ipc } from "../ipc";
 import { useStore } from "../state";
 
 export interface PlayerActionCommands {
@@ -6,8 +6,8 @@ export interface PlayerActionCommands {
   pauseRide: () => Promise<void>;
   resumeRide: () => Promise<void>;
   skipSegment: () => Promise<void>;
-  /** Jump to the start of interval `index`; `label` names it in the rail. */
-  goToSegment: (index: number, label: string) => Promise<void>;
+  /** Jump to the start of interval `index`. */
+  goToSegment: (index: number) => Promise<void>;
   setIntensity: (intensity: number) => Promise<void>;
   setErg: (enabled: boolean) => Promise<void>;
 }
@@ -20,19 +20,12 @@ function errorMessage(error: unknown): string {
   return (error as AppError)?.message ?? (error instanceof Error ? error.message : String(error));
 }
 
-async function runPlayerAction(
-  label: string,
-  expectedPhase: PlayerState["phase"] | null,
-  execute: () => Promise<void>,
-): Promise<void> {
-  const store = useStore.getState();
-  store.recordUserAction(label, expectedPhase);
+/** A failed command toasts; success shows in the Player's own controls. */
+async function runPlayerAction(execute: () => Promise<void>): Promise<void> {
   try {
     await execute();
   } catch (error) {
-    const message = errorMessage(error);
-    store.recordUserActionFailure(`Command failed: ${message}`);
-    store.pushToast("error", message);
+    useStore.getState().pushToast("error", `Command failed: ${errorMessage(error)}`);
     throw error;
   }
 }
@@ -45,24 +38,11 @@ function boundedIntensity(intensity: number): number {
 }
 
 export const playerActions: PlayerActionCommands = {
-  startRide: () => runPlayerAction("Start workout", "riding", ipc.startRide),
-  pauseRide: () => runPlayerAction("Pause workout", "paused", ipc.pauseRide),
-  resumeRide: () => runPlayerAction("Resume workout", "riding", ipc.resumeRide),
-  skipSegment: () => runPlayerAction("Skip interval", null, ipc.skipSegment),
-  goToSegment: (index, label) =>
-    runPlayerAction(`Go to ${label}`, null, () => ipc.goToSegment(index)),
-  setIntensity: (intensity) => {
-    const bounded = boundedIntensity(intensity);
-    const percent = Math.round(bounded * PERCENT_SCALE);
-    return runPlayerAction(
-      `Set intensity to ${percent}%`,
-      null,
-      () => ipc.setIntensity(bounded),
-    );
-  },
-  setErg: (enabled) => runPlayerAction(
-    enabled ? "Enable ERG" : "Disable ERG",
-    null,
-    () => ipc.setErg(enabled),
-  ),
+  startRide: () => runPlayerAction(ipc.startRide),
+  pauseRide: () => runPlayerAction(ipc.pauseRide),
+  resumeRide: () => runPlayerAction(ipc.resumeRide),
+  skipSegment: () => runPlayerAction(ipc.skipSegment),
+  goToSegment: (index) => runPlayerAction(() => ipc.goToSegment(index)),
+  setIntensity: (intensity) => runPlayerAction(() => ipc.setIntensity(boundedIntensity(intensity))),
+  setErg: (enabled) => runPlayerAction(() => ipc.setErg(enabled)),
 };

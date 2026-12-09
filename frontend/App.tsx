@@ -10,7 +10,7 @@ import SettingsScreen from "./screens/SettingsScreen";
 import WorkoutDetail from "./screens/WorkoutDetail";
 import Builder from "./screens/Builder";
 import ConnectionStatus from "./components/ConnectionStatus";
-import RideEventRail from "./components/RideEventRail";
+import RideLapTable from "./components/RideLapTable";
 import { VoiceProvider } from "./voice/VoiceController";
 
 function copyText(text: string) {
@@ -122,7 +122,9 @@ function AppShell() {
           <ConnectionStatus className="rail-status" />
         </nav>
       )}
-      {riding && <RideEventRail segments={playerWorkout?.segments ?? []} />}
+      {riding && (
+        <RideLapTable segments={playerWorkout?.segments ?? []} ftpW={playerWorkout?.ftp_w ?? null} />
+      )}
       <main className="content">
         {screen === "library" && <Library />}
         {screen === "devices" && <Devices />}

@@ -474,50 +474,28 @@ button.big {
 }
 
 /* --- player --- */
+/* The ride panel: the workout's intervals with targets and actuals. */
 .ride-event-rail {
-  width: 280px;
-  flex: 0 0 280px;
+  position: relative;
+  width: 320px;
+  flex: 0 0 320px;
   min-height: 100vh;
+  max-height: 100vh;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 14px 12px;
+  padding: 14px 10px;
   background: var(--bg2);
   border-right: 1px solid var(--border);
 }
-.ride-event-feed {
-  height: 100%;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  padding: 4px 2px;
-}
-.ride-event-feed-wrap {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-}
-.ride-event-feed-spacer {
-  flex: 1 1 auto;
-  min-height: 0;
-}
-.ride-connections {
-  flex: none;
-}
-.ride-event-rail {
-  position: relative;
-}
-/* Collapsed, the rail is a slim strip whose only content is the way back. */
+/* Collapsed, the panel is a slim strip whose only content is the way back. */
 .ride-event-rail-collapsed {
   width: 20px;
   flex: 0 0 20px;
   padding: 0;
 }
-/* The collapse handle sits on the rail's edge, halfway down, so it is in the
-   same place whether the rail is open or shut. */
+/* The collapse handle sits on the panel's edge, halfway down, so it is in the
+   same place whether the panel is open or shut. */
 .ride-rail-toggle {
   position: absolute;
   top: 50%;
@@ -542,115 +520,124 @@ button.big {
 .ride-rail-toggle:hover {
   color: var(--fg);
 }
-.timeline-row {
-  display: flex;
-  width: 100%;
-}
-.timeline-row-app {
-  justify-content: flex-start;
-}
-.timeline-row-user {
-  justify-content: flex-end;
-}
-.timeline-bubble {
-  max-width: 90%;
-  padding: 9px 11px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  font-size: 13px;
-  line-height: 1.35;
-  overflow-wrap: anywhere;
-}
-.timeline-action {
+.lap-table {
+  flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  color: var(--fg);
-  background: #1b3557;
-  border-color: #27558d;
-  border-bottom-right-radius: 4px;
 }
-.timeline-action-label {
+.lap-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 56px 36px 30px 30px;
+  gap: 4px;
+  align-items: center;
+  padding: 7px 6px;
+  border-bottom: 1px solid #21262d;
   font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.lap-head {
+  padding-top: 0;
+  border-bottom-color: var(--border);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.lap-body-wrap {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.lap-body {
+  height: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+/* The interval being ridden is outlined, not tinted, so it reads as live. */
+.lap-row-current {
+  margin: 4px 0;
+  background: var(--bg);
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+}
+.lap-row-current .lap-name-label {
   font-weight: 600;
 }
-.timeline-message {
-  background: var(--bg);
-  border-bottom-left-radius: 4px;
+.lap-row-upcoming,
+.lap-row-skipped {
+  color: var(--muted);
 }
-.timeline-message.warn {
-  border-left: 3px solid var(--warn);
-}
-.timeline-message.danger {
-  border-left: 3px solid var(--danger);
-}
-.timeline-segment {
-  position: relative;
-  width: 92%;
-  overflow: hidden;
-  background: var(--bg);
-  border-left: 3px solid var(--timeline-zone-start);
-  border-bottom-left-radius: 4px;
-}
-.timeline-segment::before {
-  position: absolute;
-  inset: 0;
-  content: "";
-  background: linear-gradient(
-    110deg,
-    var(--timeline-zone-start),
-    var(--timeline-zone-end)
-  );
-  opacity: 0.18;
-}
-.timeline-segment > * {
-  position: relative;
-}
-.timeline-segment.skipped {
-  color: #b1b8c0;
-  filter: saturate(0.45);
-}
-/* The interval being ridden: brighter than the finished results above it,
-   outlined rather than tinted so it reads as live, not done. */
-.timeline-segment-current {
-  border-color: var(--timeline-zone-start);
-  box-shadow: inset 0 0 0 1px var(--timeline-zone-start);
-}
-.timeline-segment-current::before {
-  opacity: 0.3;
-}
-.timeline-now-dot {
-  display: inline-block;
-  width: 7px;
-  height: 7px;
-  margin-right: 5px;
-  border-radius: 50%;
-  background: var(--ok);
-  vertical-align: 1px;
-}
-.timeline-segment-head {
+.lap-name {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
   gap: 8px;
-  color: var(--muted);
+  min-width: 0;
+}
+.lap-zone {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.lap-name-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.lap-name-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.lap-name-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lap-duration,
+.lap-target-sub {
   font-size: 11px;
+  color: var(--muted);
 }
-.timeline-segment-skipped {
-  font-weight: 650;
+.lap-tag {
+  flex: none;
+  padding: 0 4px;
+  border: 1px solid #484f58;
+  border-radius: 4px;
+  font-size: 10px;
+  font-weight: 600;
+  color: #c9d1d9;
 }
-.timeline-segment-result {
-  margin-top: 3px;
+/* Skipping is something the rider changed: amber, as in the HUD. */
+.lap-tag-skipped {
+  border-color: var(--warn);
+  color: var(--warn);
+}
+.lap-target {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.lap-row-current .lap-target {
   color: var(--fg);
-  font-size: 14px;
-  font-weight: 650;
-  font-variant-numeric: tabular-nums;
 }
-.timeline-segment-cadence {
-  color: var(--muted);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
+.lap-intensity {
+  font-size: 10px;
+  color: var(--warn);
 }
-.timeline-latest {
+.lap-num {
+  text-align: right;
+}
+.lap-power {
+  font-weight: 600;
+}
+.lap-current-jump {
   position: absolute;
   right: 8px;
   bottom: 8px;

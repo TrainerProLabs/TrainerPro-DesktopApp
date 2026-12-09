@@ -84,6 +84,10 @@ export interface PlayerState {
   target_power_w: number | null;
   /** Compiled workout cadence prescription. */
   target_cadence_rpm: number | null;
+  /** Averages over the current interval attempt so far; reset each interval. */
+  seg_average_power_w: number | null;
+  seg_average_cadence_rpm: number | null;
+  seg_average_heart_rate_bpm: number | null;
   average_power_w: number | null;
   /** Live session totals, same maths as the post-ride summary. */
   normalized_power_w: number | null;
@@ -119,6 +123,7 @@ export interface WorkoutSegmentResult {
   ridden_duration_s: number;
   average_power_w: number | null;
   average_cadence_rpm: number | null;
+  average_heart_rate_bpm: number | null;
   skipped: boolean;
 }
 

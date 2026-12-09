@@ -225,8 +225,17 @@ idle releases the microphone while keeping models ready. Errors must preserve
 pointer/keyboard operation. Repeated failures expose Retry and Settings disable;
 missing models identify the failing source without blocking the Player.
 
-The rail retains device indicators and a session-only timeline. UI and voice
-actions share labels on the user's side; ride events align opposite. The timeline
-ends with the current interval's duration, power/cadence targets, and time left.
-A midpoint handle collapses it; the choice persists across rides. Unmatched
-attempts remain transient in the composer.
+During a ride the left panel is a lap table: one row per finished interval
+attempt, then the current interval, then the intervals to come, with the target
+and the attempt's average watts, rpm, and bpm. The current row is outlined and
+shows averages so far; upcoming rows show targets only. Ramps read
+`start→end`, open intervals `open`, skipped attempts carry a Skipped tag and
+ridden-of-planned time, re-ridden intervals an ordinal (`2nd`), missing
+readings `–`, and a current target moved by intensity names the percentage.
+Watts take the zone colour. The list keeps the current row in view unless the
+rider scrolls away. With voice on, the talk bar sits under the table and shows
+listening, what was heard and what it did, or why nothing matched; with voice
+off it is absent. A midpoint handle collapses the panel; the choice persists
+across rides. Command failures, trainer disconnect and reconnect, the
+auto-pause, voice outages, and workout text cues show as toasts; a cue stays
+for its display time.
