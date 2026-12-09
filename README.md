@@ -32,6 +32,35 @@ Download the latest macOS build from
 DMG is signed and notarized by Apple and opens normally. Windows packages are
 not yet signed and show an unknown-publisher warning.
 
+## Run from source
+
+Install stable Rust, Node 20+, and the platform build tools, then:
+
+```bash
+npm install
+npm run voice:models   # first launch, and after voice-model manifest changes
+npm run tauri:qa       # debug build of the isolated TrainerPro QA app
+```
+
+**TrainerPro QA** has its own app name, bundle identifier, and data directory,
+so development workouts, rides, and paired devices never touch an installed
+TrainerPro. Pair **Simulated KICKR** and **Simulated HRM** from the Devices
+screen to ride without hardware, and do not connect both apps to the same
+physical trainer at once.
+
+Build packaged apps (output under `target/release/bundle/`):
+
+```bash
+npm run tauri:qa:build -- --bundles app   # release QA app, for packaging-sensitive checks
+npm run tauri:qa:build -- --bundles dmg   # QA app as a DMG
+npm run tauri build -- --bundles dmg      # unsigned TrainerPro DMG
+```
+
+Run the tests with `cargo test --workspace`, `npm run test:frontend`, and
+`npm run build`. Signed and notarized release DMGs follow the release steps in
+[CONTRIBUTING.md](CONTRIBUTING.md); packaged-app smoke tests are in the
+[QA runner guide](backend/tests/e2e/README.md).
+
 ## Architecture
 
 The React frontend talks to a Rust Tauri backend. `tp-core` contains pure
