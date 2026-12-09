@@ -54,6 +54,26 @@ test("trainer loss and the auto-pause leave notifying to the runtime; recovery n
   assert.equal(update.notice, null, "only once");
 });
 
+test("a loss during the rider's own pause is announced, since the runtime does not", () => {
+  let state = observePlayerState(createRideTimelineState(player("ready")), player("riding"), 0);
+  state = observeTrainerStatus(state, player("riding"), "connected", 0).state;
+  state = observePlayerState(state, player("paused"), 1_000);
+
+  const update = observeTrainerStatus(state, player("paused"), "reconnecting", 60_000);
+  assert.deepEqual(update.notice, { level: "warn", message: "Trainer disconnected" });
+  const back = observeTrainerStatus(update.state, player("paused"), "connected", 70_000);
+  assert.deepEqual(back.notice, { level: "info", message: "Trainer reconnected" });
+});
+
+test("an auto-pause seen before the trainer status is not announced twice", () => {
+  let state = observePlayerState(createRideTimelineState(player("ready")), player("riding"), 0);
+  state = observeTrainerStatus(state, player("riding"), "connected", 0).state;
+  state = observePlayerState(state, player("paused"), 10_000);
+
+  const update = observeTrainerStatus(state, player("paused"), "reconnecting", 10_050);
+  assert.equal(update.notice, null, "the runtime toasted this pause");
+});
+
 test("trainer status outside a ride raises no notice", () => {
   const state = createRideTimelineState();
   const update = observeTrainerStatus(state, player("ready"), "disconnected");

@@ -1,5 +1,11 @@
 import type { DeviceStatusEvent, PlayerState, WorkoutSegmentResult } from "./ipc";
 
+/** A trainer loss reported this soon after riding turned to paused is the
+    runtime's own auto-pause, which toasts the loss itself. The runtime's
+    player state and the trainer's status arrive on separate events, in
+    either order. */
+const AUTO_PAUSE_CORRELATION_MS = 2_000;
+
 /** A ride event worth telling the rider about, shown as a toast. */
 export interface RideNotice {
   level: "info" | "warn" | "error";
@@ -14,6 +20,8 @@ export interface RideTimelineState {
   lastPhase: PlayerState["phase"] | null;
   lastTrainerStatus: DeviceStatusEvent["status"] | null;
   trainerLossActive: boolean;
+  /** When riding last turned to paused, in ms since the epoch. */
+  pausedAtMs: number | null;
 }
 
 export interface RideTimelineUpdate {
@@ -30,6 +38,7 @@ export function createRideTimelineState(
     lastPhase: player?.phase ?? null,
     lastTrainerStatus: null,
     trainerLossActive: false,
+    pausedAtMs: null,
   };
 }
 
@@ -46,9 +55,12 @@ function forSession(state: RideTimelineState, player: PlayerState): RideTimeline
 export function observePlayerState(
   state: RideTimelineState,
   player: PlayerState,
+  nowMs = Date.now(),
 ): RideTimelineState {
   const next = forSession(state, player);
-  return next.lastPhase === player.phase ? next : { ...next, lastPhase: player.phase };
+  if (next.lastPhase === player.phase) return next;
+  const paused = next.lastPhase === "riding" && player.phase === "paused";
+  return { ...next, lastPhase: player.phase, pausedAtMs: paused ? nowMs : next.pausedAtMs };
 }
 
 export function appendWorkoutSegmentResult(
@@ -63,6 +75,7 @@ export function observeTrainerStatus(
   state: RideTimelineState,
   player: PlayerState | null,
   status: DeviceStatusEvent["status"],
+  nowMs = Date.now(),
 ): RideTimelineUpdate {
   if (!player || player.phase === "ready" || player.phase === "finished") {
     return { state: { ...state, lastTrainerStatus: status }, notice: null };
@@ -78,8 +91,15 @@ export function observeTrainerStatus(
     lastTrainerStatus: status,
     trainerLossActive: lost ? true : recovered ? false : state.trainerLossActive,
   };
-  // Loss needs no notice here: the runtime's "Paused: trainer disconnected.
-  // Reconnecting…" toast covers it. It sends nothing on recovery.
+  // A loss while riding, or one that just auto-paused the ride, is covered
+  // by the runtime's "Paused: trainer disconnected. Reconnecting…" toast. A
+  // loss during the rider's own pause gets none, and the runtime sends
+  // nothing on recovery.
+  const autoPaused =
+    state.pausedAtMs !== null && nowMs - state.pausedAtMs <= AUTO_PAUSE_CORRELATION_MS;
+  if (lost && player.phase === "paused" && !autoPaused) {
+    return { state: next, notice: { level: "warn", message: "Trainer disconnected" } };
+  }
   if (recovered) return { state: next, notice: { level: "info", message: "Trainer reconnected" } };
   return { state: next, notice: null };
 }
