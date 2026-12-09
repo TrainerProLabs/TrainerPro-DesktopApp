@@ -26,15 +26,12 @@ import {
   ipc,
 } from "./ipc";
 import {
-  appendAppMessage,
   appendWorkoutSegmentResult,
-  clearExpectedUserPhase,
   createRideTimelineState,
   observePlayerState,
   observeTrainerStatus,
-  recordUserAction,
+  type RideNotice,
   type RideTimelineState,
-  type RideTimelineTone,
 } from "./rideTimeline";
 import { traceEvent } from "./trace";
 
@@ -163,18 +160,20 @@ interface Store {
   loadPlayer: (player: PlayerState) => void;
   /** Replace the ridden trace, e.g. from `get_ride_trace` after a reload. */
   loadRideTrace: (trace: RideTracePoint[]) => void;
-  recordUserAction: (
-    label: string,
-    expectedPhase?: PlayerState["phase"] | null,
-  ) => void;
-  recordUserActionFailure: (message: string) => void;
-  appendRideMessage: (message: string, tone?: RideTimelineTone) => void;
   clearRideTimeline: () => void;
-  pushToast: (level: Toast["level"], message: string) => void;
+  /** Show a toast; it clears itself after `durationMs`, or after the
+      level's default when absent. */
+  pushToast: (level: Toast["level"], message: string, durationMs?: number) => void;
   dismissToast: (id: number) => void;
 }
 
 let toastSeq = 0;
+const MS_PER_SECOND = 1000;
+
+/** Ride events that used to land in the chat-style timeline now toast. */
+function showRideNotice(notice: RideNotice | null): void {
+  if (notice) useStore.getState().pushToast(notice.level, notice.message);
+}
 let lastTracedPlayerPhase: PlayerState["phase"] | null = null;
 
 export const useStore = create<Store>((set, get) => ({
@@ -286,25 +285,6 @@ export const useStore = create<Store>((set, get) => ({
     rideTrace: [],
   })),
   loadRideTrace: (trace) => set({ rideTrace: trace }),
-  recordUserAction: (label, expectedPhase = null) => set((state) => ({
-    rideTimeline: recordUserAction(
-      state.rideTimeline,
-      state.player,
-      label,
-      expectedPhase,
-    ),
-  })),
-  recordUserActionFailure: (message) => set((state) => ({
-    rideTimeline: appendAppMessage(
-      clearExpectedUserPhase(state.rideTimeline),
-      state.player,
-      message,
-      "danger",
-    ),
-  })),
-  appendRideMessage: (message, tone = "neutral") => set((state) => ({
-    rideTimeline: appendAppMessage(state.rideTimeline, state.player, message, tone),
-  })),
   clearRideTimeline: () => set((state) => ({
     rideTimeline: {
       ...createRideTimelineState(),
@@ -312,12 +292,12 @@ export const useStore = create<Store>((set, get) => ({
     },
     rideTrace: [],
   })),
-  pushToast: (level, message) => {
+  pushToast: (level, message, durationMs) => {
     const id = ++toastSeq;
     set({ toasts: [...get().toasts, { id, level, message }] });
     setTimeout(
       () => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
-      level === "error" ? 15000 : 6000,
+      durationMs ?? (level === "error" ? 15000 : 6000),
     );
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
@@ -393,12 +373,15 @@ export async function wireEvents(): Promise<void> {
   await listen("scan_done", () => s.setState({ scanning: false }));
 
   await listen<DeviceStatusEvent>("device_status", (e) => {
-    s.setState((state) => ({
+    const state = s.getState();
+    const update = e.payload.role === "trainer"
+      ? observeTrainerStatus(state.rideTimeline, state.player, e.payload.status)
+      : { state: state.rideTimeline, notice: null };
+    s.setState({
       deviceStatus: { ...state.deviceStatus, [e.payload.role]: e.payload },
-      rideTimeline: e.payload.role === "trainer"
-        ? observeTrainerStatus(state.rideTimeline, state.player, e.payload.status)
-        : state.rideTimeline,
-    }));
+      rideTimeline: update.state,
+    });
+    showRideNotice(update.notice);
     void s.getState().refreshDevices();
   });
 
@@ -411,14 +394,9 @@ export async function wireEvents(): Promise<void> {
     });
   });
 
+  // A workout text cue stays up for its own display time, as in the HUD.
   await listen<{ message: string; duration_s: number }>("text_event", (e) => {
-    s.setState((state) => ({
-      rideTimeline: appendAppMessage(
-        state.rideTimeline,
-        state.player,
-        e.payload.message,
-      ),
-    }));
+    s.getState().pushToast("info", e.payload.message, e.payload.duration_s * MS_PER_SECOND);
   });
 
   await listen<WorkoutSegmentResult>("workout_segment_result", (e) => {

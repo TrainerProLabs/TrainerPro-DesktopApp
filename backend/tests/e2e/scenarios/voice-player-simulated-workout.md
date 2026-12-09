@@ -47,8 +47,10 @@ scenario checks one representative spoken path per application action.
 ## Steps
 
 1. Open **Sweet Spot 3x10**, select **Ride this workout**, and wait until the
-   Player rail shows **Push to talk** and the trainer shows **Simulated KICKR** as
-   connected. The Player must show **Start** and **ready to start**.
+   talk bar under the workout table shows **Push to talk**. The table lists the
+   workout's intervals with the first one outlined as current, targets filled
+   in, and `–` for every actual. **Simulated KICKR** is connected (Devices).
+   The Player must show **Start** and **ready to start**.
 2. Say **“Set intensity to ninety percent.”** Expect feedback
    **Intensity set to 90%** and a persistent **90% intensity** badge.
 3. Say **“Disable ERG mode.”** Expect feedback **ERG disabled** and the Player
@@ -65,6 +67,10 @@ scenario checks one representative spoken path per application action.
 8. Note the active interval and its remaining time. Say **“Next interval.”**
    Expect feedback **Interval skipped** and the graph/interval clock to advance
    to the following interval rather than merely advancing by one normal tick.
+   The workout table gains a row for the skipped interval with a **Skipped**
+   tag, ridden-of-planned time, and its average watts and rpm (and bpm when the
+   HRM is connected); the next interval is now outlined as current and its
+   averages start filling in.
 9. Say **“Pause.”** Expect feedback **Workout paused**, the main control to
    change to **Resume**, and both elapsed and interval clocks to stop advancing.
 10. Say **“Resume.”** Expect feedback **Workout resumed**, the main control to
@@ -84,6 +90,8 @@ scenario checks one representative spoken path per application action.
 - The connected simulator produces measurements after the spoken start.
 - **End the ride** pauses and requires manual completion; it never ends the
   ride directly.
+- The workout table records the skipped interval and keeps the current
+  interval in view throughout.
 - No connection-error toast or unexpected command feedback appears.
 
 When every assertion holds, report:

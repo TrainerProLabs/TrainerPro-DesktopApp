@@ -699,15 +699,12 @@ export function VoiceProvider({ children }: { children: ReactNode }) {
     if (state.phase === "error" || state.phase === "unavailable") {
       if (voiceOutageRef.current) return;
       voiceOutageRef.current = true;
-      useStore.getState().appendRideMessage(
-        state.error ?? "Voice commands unavailable",
-        "danger",
-      );
+      useStore.getState().pushToast("error", state.error ?? "Voice commands unavailable");
       return;
     }
     if (state.phase === "idle" && voiceOutageRef.current) {
       voiceOutageRef.current = false;
-      useStore.getState().appendRideMessage("Voice commands restored");
+      useStore.getState().pushToast("info", "Voice commands restored");
     }
   }, [state.error, state.phase, state.surfaceKey]);
 

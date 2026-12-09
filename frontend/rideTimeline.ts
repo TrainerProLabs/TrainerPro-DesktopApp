@@ -1,43 +1,32 @@
 import type { DeviceStatusEvent, PlayerState, WorkoutSegmentResult } from "./ipc";
 
-const USER_ACTION_CORRELATION_WINDOW_MS = 2_000;
+/** A trainer loss reported this soon after riding turned to paused is the
+    runtime's own auto-pause, which toasts the loss itself. The runtime's
+    player state and the trainer's status arrive on separate events, in
+    either order. */
+const AUTO_PAUSE_CORRELATION_MS = 2_000;
 
-export type RideTimelineTone = "neutral" | "warn" | "danger";
-
-export type RideTimelineItem =
-  | {
-      id: number;
-      kind: "user-action";
-      label: string;
-    }
-  | {
-      id: number;
-      kind: "app-message";
-      message: string;
-      tone: RideTimelineTone;
-    }
-  | {
-      id: number;
-      kind: "segment";
-      result: WorkoutSegmentResult;
-    };
-
-type WithoutId<T> = T extends unknown ? Omit<T, "id"> : never;
-type RideTimelineItemInput = WithoutId<RideTimelineItem>;
-
-interface ExpectedUserPhase {
-  phase: PlayerState["phase"];
-  expiresAtMs: number;
+/** A ride event worth telling the rider about, shown as a toast. */
+export interface RideNotice {
+  level: "info" | "warn" | "error";
+  message: string;
 }
 
+/** The session's finished workout-segment attempts, in the order they ended,
+    plus what is needed to notice the trainer coming back. */
 export interface RideTimelineState {
   sessionId: string | null;
-  items: RideTimelineItem[];
-  nextId: number;
+  results: WorkoutSegmentResult[];
   lastPhase: PlayerState["phase"] | null;
-  expectedUserPhase: ExpectedUserPhase | null;
   lastTrainerStatus: DeviceStatusEvent["status"] | null;
   trainerLossActive: boolean;
+  /** When riding last turned to paused, in ms since the epoch. */
+  pausedAtMs: number | null;
+}
+
+export interface RideTimelineUpdate {
+  state: RideTimelineState;
+  notice: RideNotice | null;
 }
 
 export function createRideTimelineState(
@@ -45,20 +34,15 @@ export function createRideTimelineState(
 ): RideTimelineState {
   return {
     sessionId: player?.workout_session_id ?? null,
-    items: [],
-    nextId: 1,
+    results: [],
     lastPhase: player?.phase ?? null,
-    expectedUserPhase: null,
     lastTrainerStatus: null,
     trainerLossActive: false,
+    pausedAtMs: null,
   };
 }
 
-function forSession(
-  state: RideTimelineState,
-  player: PlayerState | null,
-): RideTimelineState {
-  if (!player) return state;
+function forSession(state: RideTimelineState, player: PlayerState): RideTimelineState {
   if (state.sessionId === player.workout_session_id) return state;
   return {
     ...createRideTimelineState(player),
@@ -66,84 +50,17 @@ function forSession(
   };
 }
 
-function append(
-  state: RideTimelineState,
-  item: RideTimelineItemInput,
-): RideTimelineState {
-  return {
-    ...state,
-    items: [...state.items, { ...item, id: state.nextId } as RideTimelineItem],
-    nextId: state.nextId + 1,
-  };
-}
-
-function phaseMessage(
-  previous: PlayerState["phase"] | null,
-  next: PlayerState["phase"],
-  trainerLossActive: boolean,
-): string | null {
-  if (previous === "ready" && next === "riding") return "Ride started";
-  if (previous === "riding" && next === "paused") {
-    return trainerLossActive ? "Workout auto-paused" : "Workout paused";
-  }
-  if (previous === "paused" && next === "riding") return "Workout resumed";
-  if (next === "finished" && previous !== "finished") return "Workout complete";
-  return null;
-}
-
+/** Phase changes raise no notice: the rider's own show in the controls, and
+    the runtime's auto-pause on trainer loss sends its own toast. */
 export function observePlayerState(
   state: RideTimelineState,
   player: PlayerState,
   nowMs = Date.now(),
 ): RideTimelineState {
-  let next = forSession(state, player);
-  if (next.lastPhase === player.phase) return next;
-
-  const expected = next.expectedUserPhase;
-  const suppress = expected?.phase === player.phase && expected.expiresAtMs >= nowMs;
-  const message = phaseMessage(next.lastPhase, player.phase, next.trainerLossActive);
-  next = {
-    ...next,
-    lastPhase: player.phase,
-    expectedUserPhase: null,
-  };
-  return message && !suppress
-    ? append(next, { kind: "app-message", message, tone: "neutral" })
-    : next;
-}
-
-export function recordUserAction(
-  state: RideTimelineState,
-  player: PlayerState | null,
-  label: string,
-  expectedPhase: PlayerState["phase"] | null,
-  nowMs = Date.now(),
-): RideTimelineState {
-  let next = forSession(state, player);
-  next = append(next, { kind: "user-action", label });
-  return expectedPhase
-    ? {
-        ...next,
-        expectedUserPhase: {
-          phase: expectedPhase,
-          expiresAtMs: nowMs + USER_ACTION_CORRELATION_WINDOW_MS,
-        },
-      }
-    : next;
-}
-
-export function clearExpectedUserPhase(state: RideTimelineState): RideTimelineState {
-  return state.expectedUserPhase ? { ...state, expectedUserPhase: null } : state;
-}
-
-export function appendAppMessage(
-  state: RideTimelineState,
-  player: PlayerState | null,
-  message: string,
-  tone: RideTimelineTone = "neutral",
-): RideTimelineState {
   const next = forSession(state, player);
-  return player ? append(next, { kind: "app-message", message, tone }) : next;
+  if (next.lastPhase === player.phase) return next;
+  const paused = next.lastPhase === "riding" && player.phase === "paused";
+  return { ...next, lastPhase: player.phase, pausedAtMs: paused ? nowMs : next.pausedAtMs };
 }
 
 export function appendWorkoutSegmentResult(
@@ -151,40 +68,38 @@ export function appendWorkoutSegmentResult(
   result: WorkoutSegmentResult,
 ): RideTimelineState {
   if (state.sessionId !== result.workout_session_id) return state;
-  return append(state, { kind: "segment", result });
+  return { ...state, results: [...state.results, result] };
 }
 
 export function observeTrainerStatus(
   state: RideTimelineState,
   player: PlayerState | null,
   status: DeviceStatusEvent["status"],
-): RideTimelineState {
-  let next = forSession(state, player);
+  nowMs = Date.now(),
+): RideTimelineUpdate {
   if (!player || player.phase === "ready" || player.phase === "finished") {
-    return { ...next, lastTrainerStatus: status };
+    return { state: { ...state, lastTrainerStatus: status }, notice: null };
   }
-  if (next.lastTrainerStatus === null) return { ...next, lastTrainerStatus: status };
+  if (state.lastTrainerStatus === null) {
+    return { state: { ...state, lastTrainerStatus: status }, notice: null };
+  }
 
-  const lost = next.lastTrainerStatus === "connected" && status !== "connected";
-  const recovered = next.trainerLossActive && status === "connected";
-  next = {
-    ...next,
+  const lost = state.lastTrainerStatus === "connected" && status !== "connected";
+  const recovered = state.trainerLossActive && status === "connected";
+  const next = {
+    ...state,
     lastTrainerStatus: status,
-    trainerLossActive: lost ? true : recovered ? false : next.trainerLossActive,
+    trainerLossActive: lost ? true : recovered ? false : state.trainerLossActive,
   };
-  if (lost) {
-    return append(next, {
-      kind: "app-message",
-      message: "Trainer disconnected",
-      tone: "warn",
-    });
+  // A loss while riding, or one that just auto-paused the ride, is covered
+  // by the runtime's "Paused: trainer disconnected. Reconnecting…" toast. A
+  // loss during the rider's own pause gets none, and the runtime sends
+  // nothing on recovery.
+  const autoPaused =
+    state.pausedAtMs !== null && nowMs - state.pausedAtMs <= AUTO_PAUSE_CORRELATION_MS;
+  if (lost && player.phase === "paused" && !autoPaused) {
+    return { state: next, notice: { level: "warn", message: "Trainer disconnected" } };
   }
-  if (recovered) {
-    return append(next, {
-      kind: "app-message",
-      message: "Trainer reconnected",
-      tone: "neutral",
-    });
-  }
-  return next;
+  if (recovered) return { state: next, notice: { level: "info", message: "Trainer reconnected" } };
+  return { state: next, notice: null };
 }

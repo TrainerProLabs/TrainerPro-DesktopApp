@@ -121,7 +121,9 @@ owns ticks, trainer effects, keep-alive, measurement aggregation, journal writes
 and UI events. Trainer-control failure pauses execution; recovery
 reapplies control and targets but requires explicit resume. HRM failure affects
 only heart-rate data. Segment finalization distinguishes completion from skip so
-recording and the timeline share one transition source.
+recording and the Player's lap table share one transition source; the same
+per-segment accumulator supplies the current interval's running averages in
+`PlayerState`.
 
 ## Recording and Activity finalization
 

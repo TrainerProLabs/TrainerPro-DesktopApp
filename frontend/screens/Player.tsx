@@ -323,8 +323,7 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
   }
 
   function goToSegment(index: number) {
-    const label = segments[index]?.label || `Interval ${index + 1}`;
-    settlePlayerAction(playerActions.goToSegment(index, label));
+    settlePlayerAction(playerActions.goToSegment(index));
   }
 
   return (
