@@ -16,10 +16,6 @@ Manual checks below remain open until supported by live evidence.
   scenario in packaged TrainerPro QA; the HUD caption resize, the 124 px
   target strip and the end chime from a hidden main window are unverified,
   and Windows is untested.
-- Expose whether a workout segment's power is absolute watts, so previews of
-  planned targets skip intensity for ERG-file workouts as the runtime does.
-  Today the HUD's next-target preview and the lap table's current ramp apply
-  intensity to them.
 - Validate estimated indoor speed/distance with a disposable Garmin upload,
   including speed graphs, lap totals, and pause timing.
 - Complete Windows BLE and packaged-app validation, including Garmin browser sign-in.
