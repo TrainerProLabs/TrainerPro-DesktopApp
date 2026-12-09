@@ -236,6 +236,6 @@ Watts take the zone colour. The list keeps the current row in view unless the
 rider scrolls away. With voice on, the talk bar sits under the table and shows
 listening, what was heard and what it did, or why nothing matched; with voice
 off it is absent. A midpoint handle collapses the panel; the choice persists
-across rides. Command failures, trainer disconnect and reconnect, the
-auto-pause, voice outages, and workout text cues show as toasts; a cue stays
+across rides. Command failures, the runtime's trainer-loss pause, trainer
+reconnection, voice outages, and workout text cues show as toasts; a cue stays
 for its display time.

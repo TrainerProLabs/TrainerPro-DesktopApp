@@ -37,33 +37,21 @@ function segmentResult(session = "ride-1", index = 0) {
   return { workout_session_id: session, segment_index: index, attempt: 1 };
 }
 
-test("the rider's own phase changes raise no notice", () => {
-  let state = createRideTimelineState(player("ready"));
-  for (const phase of ["riding", "paused", "riding", "finished"]) {
-    const update = observePlayerState(state, player(phase));
-    assert.equal(update.notice, null, phase);
-    state = update.state;
-  }
-});
-
-test("trainer loss, the auto-pause it causes and recovery each notify once", () => {
-  let state = observePlayerState(createRideTimelineState(player("ready")), player("riding")).state;
+test("trainer loss and the auto-pause leave notifying to the runtime; recovery notifies once", () => {
+  let state = observePlayerState(createRideTimelineState(player("ready")), player("riding"));
   state = observeTrainerStatus(state, player("riding"), "connected").state;
 
   let update = observeTrainerStatus(state, player("riding"), "reconnecting");
-  assert.deepEqual(update.notice, { level: "warn", message: "Trainer disconnected" });
+  assert.equal(update.notice, null, "the runtime toasts the loss and pause");
   update = observeTrainerStatus(update.state, player("riding"), "disconnected");
   assert.equal(update.notice, null, "still the same loss");
 
-  update = observePlayerState(update.state, player("paused"));
-  assert.deepEqual(update.notice, { level: "warn", message: "Workout auto-paused" });
-
-  update = observeTrainerStatus(update.state, player("paused"), "connected");
+  const paused = observePlayerState(update.state, player("paused"));
+  update = observeTrainerStatus(paused, player("paused"), "connected");
   assert.deepEqual(update.notice, { level: "info", message: "Trainer reconnected" });
 
-  update = observePlayerState(update.state, player("riding"));
-  update = observePlayerState(update.state, player("paused"));
-  assert.equal(update.notice, null, "a later pause is the rider's");
+  update = observeTrainerStatus(update.state, player("paused"), "connected");
+  assert.equal(update.notice, null, "only once");
 });
 
 test("trainer status outside a ride raises no notice", () => {
@@ -84,7 +72,7 @@ test("segment results collect for the current session only", () => {
 test("a new session starts with no results", () => {
   let state = createRideTimelineState(player("riding"));
   state = appendWorkoutSegmentResult(state, segmentResult());
-  state = observePlayerState(state, player("ready", "ride-2")).state;
+  state = observePlayerState(state, player("ready", "ride-2"));
   assert.equal(state.sessionId, "ride-2");
   assert.deepEqual(state.results, []);
 });

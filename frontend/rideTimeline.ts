@@ -7,7 +7,7 @@ export interface RideNotice {
 }
 
 /** The session's finished workout-segment attempts, in the order they ended,
-    plus what is needed to notice trainer loss and the auto-pause it causes. */
+    plus what is needed to notice the trainer coming back. */
 export interface RideTimelineState {
   sessionId: string | null;
   results: WorkoutSegmentResult[];
@@ -41,20 +41,14 @@ function forSession(state: RideTimelineState, player: PlayerState): RideTimeline
   };
 }
 
-/** Riding to paused while the trainer is lost is the runtime's auto-pause.
-    Every other phase change is the rider's own, and the controls show it. */
+/** Phase changes raise no notice: the rider's own show in the controls, and
+    the runtime's auto-pause on trainer loss sends its own toast. */
 export function observePlayerState(
   state: RideTimelineState,
   player: PlayerState,
-): RideTimelineUpdate {
+): RideTimelineState {
   const next = forSession(state, player);
-  if (next.lastPhase === player.phase) return { state: next, notice: null };
-  const autoPaused =
-    next.lastPhase === "riding" && player.phase === "paused" && next.trainerLossActive;
-  return {
-    state: { ...next, lastPhase: player.phase },
-    notice: autoPaused ? { level: "warn", message: "Workout auto-paused" } : null,
-  };
+  return next.lastPhase === player.phase ? next : { ...next, lastPhase: player.phase };
 }
 
 export function appendWorkoutSegmentResult(
@@ -84,7 +78,8 @@ export function observeTrainerStatus(
     lastTrainerStatus: status,
     trainerLossActive: lost ? true : recovered ? false : state.trainerLossActive,
   };
-  if (lost) return { state: next, notice: { level: "warn", message: "Trainer disconnected" } };
+  // Loss needs no notice here: the runtime's "Paused: trainer disconnected.
+  // Reconnecting…" toast covers it. It sends nothing on recovery.
   if (recovered) return { state: next, notice: { level: "info", message: "Trainer reconnected" } };
   return { state: next, notice: null };
 }

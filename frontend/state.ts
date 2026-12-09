@@ -357,9 +357,10 @@ export async function wireEvents(): Promise<void> {
       lastTracedPlayerPhase = e.payload.phase;
       traceEvent("player_phase", { phase: e.payload.phase });
     }
-    const update = observePlayerState(s.getState().rideTimeline, e.payload);
-    s.setState({ player: e.payload, rideTimeline: update.state });
-    showRideNotice(update.notice);
+    s.setState((state) => ({
+      player: e.payload,
+      rideTimeline: observePlayerState(state.rideTimeline, e.payload),
+    }));
   });
 
   await listen<ScanResult>("scan_result", (e) => {
