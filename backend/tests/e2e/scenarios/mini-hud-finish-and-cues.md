@@ -35,8 +35,10 @@ HUD to the summary. The view rules themselves belong to
    to show watts, rpm, bpm and the interval clock over a target line reading
    **TARGET** and the warm-up's watts, with no blank band between the cell
    labels and the target line. The window is 100 px tall and the values are
-   30 px. Hovering slides the control bar over the labels; the values and the
-   target line stay visible.
+   30 px. Hovering shows the control bar as a pill below the target line and
+   grows the window to fit it; the cells, labels and target line stay
+   uncovered. Moving the pointer down onto the pill keeps it; leaving the
+   window takes it away and returns the window to 100 px.
 4. Wait until 30 seconds into the warm-up. Expect a caption below the HUD
    reading **Welcome! Ease into it.**, the four cells, their labels and the
    target line still visible, and the caption to disappear with the window

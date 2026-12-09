@@ -2004,7 +2004,7 @@ html.hud-window #root {
   width: 100%;
   /* The cells (76px) over the target strip (24px), matching the window's
      base height in `commands/mini_hud.rs`; it keeps this height when the
-     window grows for a caption. */
+     window grows for the control bar or a caption. */
   flex: 0 0 100px;
   display: flex;
   flex-direction: column;
@@ -2018,16 +2018,6 @@ html.hud-window #root {
   font-family: -apple-system, "SF Pro Display", "Segoe UI", sans-serif;
   color: var(--fg);
   cursor: default;
-}
-/* The cells and the control bar that slides over their labels. The bar is
-   clipped here, so it never covers the target strip below. */
-.hud-main {
-  position: relative;
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
 }
 .hud-cells {
   display: grid;
@@ -2065,8 +2055,7 @@ html.hud-window #root {
   display: flex;
   flex-direction: column;
   align-items: center;
-  /* Sized to the content, so no blank band sits under the labels; the
-     30px control bar slides up over the gap and the labels, never the values. */
+  /* Sized to the content, so no blank band sits under the labels. */
   gap: 4px;
   padding: 16px 0 15px;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
@@ -2123,29 +2112,35 @@ html.hud-window #root {
   border-radius: 50%;
   background: var(--danger);
 }
-/* Control bar: slides up over the labels on hover, pinned when the next
-   action is obvious (paused, reconnecting, done). */
+/* Control bar: a pill below the strip on hover, pinned when the next action
+   is obvious (paused, reconnecting, done). Its gap plus height match
+   HUD_CONTROL_BAR_HEIGHT_PX in backend/src/commands/mini_hud.rs, which
+   sizes the window for it. */
 .hud-bar {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 30px;
+  flex: 0 0 32px;
+  align-self: center;
+  max-width: 100%;
   box-sizing: border-box;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 2px;
-  padding: 0 6px 3px;
-  background: rgba(13, 17, 23, 0.92);
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  transform: translateY(100%);
-  transition: transform 160ms ease;
+  padding: 2px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(22, 27, 34, 0.94);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  font-family: -apple-system, "SF Pro Display", "Segoe UI", sans-serif;
+  color: var(--fg);
 }
-.hud:hover .hud-bar,
-.hud:focus-within .hud-bar,
-.hud-bar-pinned .hud-bar {
-  transform: translateY(0);
+.hud-bar .hud-btn {
+  border-radius: 13px;
+}
+.hud-bar-divider {
+  flex: 0 0 1px;
+  height: 14px;
+  margin: 0 3px;
+  background: rgba(255, 255, 255, 0.14);
 }
 .hud-btn {
   display: inline-flex;
@@ -2214,9 +2209,9 @@ html.hud-window #root {
   text-decoration: line-through;
 }
 .hud-status {
-  flex: 1 1 0;
+  flex: 0 1 auto;
   min-width: 0;
-  padding: 0 6px;
+  padding: 0 8px;
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;

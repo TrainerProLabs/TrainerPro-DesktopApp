@@ -119,11 +119,12 @@ other, the Dock icon always brings the full window back, and a paired
 controller's pause/resume button keeps working while push-to-talk waits for
 the full Player. The bar's hide button puts the HUD away as well, for riders
 who want TrainerPro out of sight entirely. Hovering reveals a
-control bar: back to the Player, pause or resume, skip, intensity, and ERG. The
-bar stays up while paused, while the trainer reconnects, and after the ride
-ends. A coaching cue appears in a caption below the strip for its display
-time; the caption does not move above the strip when the HUD is parked at the
-bottom of the screen. When the workout completes, the HUD turns green with
+control bar in a pill below the strip, leaving the cells and target line
+uncovered: pause or resume, skip, intensity, ERG, hide, and back to the Player.
+The bar stays up while paused, while the trainer reconnects, and after the ride
+ends. A coaching cue appears in a caption below the strip, under the bar when
+it shows, for its display time; neither moves above the strip when the HUD is
+parked at the bottom of the screen. When the workout completes, the HUD turns green with
 ride totals for 4 seconds and then gives way to the full window on the
 summary; **Open summary** goes there at once. If the activity cannot be saved,
 the HUD still gives way to the full window, where the error is shown.

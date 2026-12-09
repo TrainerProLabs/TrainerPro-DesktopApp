@@ -23,13 +23,15 @@ const MAIN_WINDOW_LABEL: &str = "main";
 const HUD_ROUTE: &str = "index.html?view=hud";
 /// Logical size of the HUD: 400 wide, the cells over the target strip.
 const HUD_WIDTH_PX: f64 = 400.0;
-/// The cells, sized to their content; the control bar slides over their
-/// labels (`.hud-cell` in `styles.css`).
+/// The cells, sized to their content (`.hud-cell` in `styles.css`).
 const HUD_CELLS_HEIGHT_PX: f64 = 76.0;
 /// The target line under the cells (`.hud-strip` in `styles.css`).
 const HUD_TARGET_STRIP_HEIGHT_PX: f64 = 24.0;
 /// The HUD without a caption: the cells plus the target strip.
 const HUD_HEIGHT_PX: f64 = HUD_CELLS_HEIGHT_PX + HUD_TARGET_STRIP_HEIGHT_PX;
+/// Extra height below the strip while the control bar shows: the gap and
+/// the pill (`.hud-bar` in `styles.css`).
+const HUD_CONTROL_BAR_HEIGHT_PX: f64 = 38.0;
 /// Extra height below the strip while a workout text cue is captioned: the
 /// gap and the two-line caption box (`.hud-caption` in `styles.css`).
 const HUD_CAPTION_HEIGHT_PX: f64 = 54.0;
@@ -107,17 +109,24 @@ pub async fn hide_mini_hud(app: AppHandle) -> R<()> {
     Ok(())
 }
 
-/// Make room below the strip for a workout text cue, or take it back. The
-/// window only ever paints the strip and the caption, so it grows downward
-/// and the strip stays where the rider parked it.
+/// Size the window for what shows below the strip: the control bar on hover
+/// or while pinned, then a workout text cue's caption. The window only ever
+/// paints the strip and those, so it grows downward and the strip stays
+/// where the rider parked it.
 #[tauri::command]
-pub async fn set_mini_hud_caption_visible(app: AppHandle, visible: bool) -> R<()> {
+pub async fn set_mini_hud_layout(
+    app: AppHandle,
+    control_bar_visible: bool,
+    caption_visible: bool,
+) -> R<()> {
     if let Some(hud) = app.get_webview_window(HUD_WINDOW_LABEL) {
-        let height_px = if visible {
-            HUD_HEIGHT_PX + HUD_CAPTION_HEIGHT_PX
-        } else {
-            HUD_HEIGHT_PX
-        };
+        let mut height_px = HUD_HEIGHT_PX;
+        if control_bar_visible {
+            height_px += HUD_CONTROL_BAR_HEIGHT_PX;
+        }
+        if caption_visible {
+            height_px += HUD_CAPTION_HEIGHT_PX;
+        }
         hud.set_size(LogicalSize::new(HUD_WIDTH_PX, height_px))
             .map_err(window_error)?;
     }
