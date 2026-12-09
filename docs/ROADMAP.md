@@ -44,6 +44,14 @@ These are follow-ups, not additional release gates.
   evaluation first; consider training only if matching and argument parsing
   prove insufficient.
 
+## Player follow-ups
+
+- Have the player runtime toast a trainer loss whenever a ride is active, not
+  only when it auto-pauses a ride in progress. The Player then announces only
+  reconnection, and its 2-second guess that separates the rider's own pause
+  from the auto-pause (`frontend/rideTimeline.ts`) goes away. Today a trainer
+  that drops within 2 seconds of the rider pausing is not announced.
+
 ## Later — routes from outdoor rides
 
 - Reconstruct terrain from an outdoor ride and advance along it using current
