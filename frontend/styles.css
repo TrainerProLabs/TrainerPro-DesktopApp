@@ -2015,8 +2015,12 @@ html.hud-window #root {
 .hud {
   position: relative;
   width: 100%;
-  /* The strip keeps its height when the window grows for a caption. */
-  flex: 0 0 100px;
+  /* The cells (100px) over the target strip (24px), matching the window's
+     base height in `commands/mini_hud.rs`; it keeps this height when the
+     window grows for a caption. */
+  flex: 0 0 124px;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -2031,7 +2035,34 @@ html.hud-window #root {
 .hud-cells {
   display: grid;
   align-items: start;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+}
+/* The interval's target, always in view; the next one in its last seconds. */
+.hud-strip {
+  flex: 0 0 24px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 3px;
+  background: rgba(255, 255, 255, 0.05);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.hud-strip-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hud-strip-next {
+  font-weight: 600;
+  color: var(--warn);
 }
 .hud-cell {
   display: flex;

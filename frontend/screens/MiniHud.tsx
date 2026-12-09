@@ -1,5 +1,5 @@
-// Mini HUD: the 400×100 always-on-top strip rendered in its own window.
-// Four cells (watts, rpm, bpm, interval clock) and a control bar that
+// Mini HUD: the always-on-top strip rendered in its own window. Four cells
+// (watts, rpm, bpm, interval clock) over a target line, and a control bar that
 // slides up on hover and pins while paused, reconnecting, or done. Workout
 // text cues show in a caption below the strip. It reads
 // the same store the Player does — the backend emits every event to both
@@ -11,24 +11,13 @@ import { ipc, type AppError, type ControllerInputEvent, type WorkoutSegmentRow }
 import { useStore } from "../state";
 import { createControllerInputHandler } from "../voice/controllerInput";
 import { ExpandIcon } from "../components/MetricIcons";
-import {
-  HUD_DONE_HOLD_S,
-  HUD_TARGET_REVEAL_S,
-  changedTargets,
-  hudView,
-  type HudCell,
-  type HudTargetReveal,
-  type HudTargetSnapshot,
-} from "../miniHud";
+import { HUD_DONE_HOLD_S, hudView, type HudCell } from "../miniHud";
 import { useIntervalClock } from "../intervalClock";
 import { playerActions } from "./Player.actions";
 
 /** How long an action error stays in the bar slot. */
 const ERROR_DISPLAY_MS = 6_000;
 const MS_PER_S = 1_000;
-
-type TargetCell = "power" | "cadence";
-type TargetReveals = Record<TargetCell, HudTargetReveal | null>;
 
 interface Cue {
   message: string;
@@ -75,11 +64,6 @@ function Cell({
           </svg>
         )}
         {cell.guidance === "hold" && <span className="hud-guidance-hold" aria-label="on target" role="img" />}
-        {cell.showsTarget && (
-          <svg className="hud-guidance" viewBox="0 0 24 24" aria-label="target" role="img">
-            <path d="M4 10h9V5l8 7-8 7v-5H4z" />
-          </svg>
-        )}
         {cell.value}
       </span>
       <span className="hud-label" style={{ color: cell.labelColor }} data-tauri-drag-region>
@@ -99,9 +83,6 @@ export default function MiniHud() {
   const [showIntervalElapsed, toggleIntervalClock] = useIntervalClock();
   const [, setTick] = useState(0);
   const errorTimer = useRef<number | null>(null);
-  const [targetReveals, setTargetReveals] = useState<TargetReveals>({ power: null, cadence: null });
-  const revealTimers = useRef<Record<TargetCell, number | null>>({ power: null, cadence: null });
-  const lastTargets = useRef<HudTargetSnapshot | null>(null);
   const [doneHoldRemainingS, setDoneHoldRemainingS] = useState<number | null>(null);
 
   // The window opens mid-ride, so hydrate what the events already delivered.
@@ -174,43 +155,8 @@ export default function MiniHud() {
   useEffect(() => {
     return () => {
       if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
-      for (const timer of Object.values(revealTimers.current)) {
-        if (timer !== null) window.clearTimeout(timer);
-      }
     };
   }, []);
-
-  /** Show a cell's target in place of its reading, then give the reading back. */
-  function revealTarget(cell: TargetCell, reveal: HudTargetReveal) {
-    const pending = revealTimers.current[cell];
-    if (pending !== null) window.clearTimeout(pending);
-    setTargetReveals((current) => ({ ...current, [cell]: reveal }));
-    revealTimers.current[cell] = window.setTimeout(() => {
-      revealTimers.current[cell] = null;
-      setTargetReveals((current) => ({ ...current, [cell]: null }));
-    }, HUD_TARGET_REVEAL_S * MS_PER_S);
-  }
-
-  // A new interval or an intensity change that moves a target flashes it.
-  useEffect(() => {
-    if (player === null) {
-      lastTargets.current = null;
-      return;
-    }
-    const next: HudTargetSnapshot = {
-      riding: player.phase === "riding",
-      segIdx: player.seg_idx,
-      intensity: player.intensity,
-      targetPowerW: player.target_power_w,
-      targetCadenceRpm: player.target_cadence_rpm,
-    };
-    const changed = changedTargets(lastTargets.current, next);
-    // Compare against the last state the rider was riding to, so an
-    // interval skipped while paused still flashes its target on resume.
-    if (next.riding) lastTargets.current = next;
-    if (changed.power) revealTarget("power", "new");
-    if (changed.cadence) revealTarget("cadence", "new");
-  }, [player]);
 
   // The ride is over: hold the totals for a beat, then hand over to the
   // full window. That also covers a ride that finished but could not be
@@ -262,19 +208,19 @@ export default function MiniHud() {
   }, []);
 
   const segment = player?.seg_idx != null ? (segments[player.seg_idx] ?? null) : null;
+  const nextSegment = player?.seg_idx != null ? (segments[player.seg_idx + 1] ?? null) : null;
   const view = hudView({
     player,
     measurement,
     ftpW,
     segmentDurationS: segment?.duration_s ?? null,
+    nextSegment,
     trainer: deviceStatus.trainer,
     hrm: deviceStatus.hrm,
     summary,
     cue: cue !== null && cue.until > Date.now() ? cue.message : null,
     error,
     showIntervalElapsed,
-    powerTargetReveal: targetReveals.power,
-    cadenceTargetReveal: targetReveals.cadence,
     doneHoldRemainingS,
   });
   const intervalCellIndex = view.cells.length - 1;
@@ -285,14 +231,9 @@ export default function MiniHud() {
     void ipc.setMiniHudCaptionVisible(captionVisible).catch(() => undefined);
   }, [captionVisible]);
 
-  function cellClick(cell: HudCell, index: number): { onClick?: () => void; title?: string } {
-    if (view.mode === "done") return {};
-    if (index === intervalCellIndex) {
-      return { onClick: toggleIntervalClock, title: "Click to switch between remaining and elapsed" };
-    }
-    const peek = cell.peek;
-    if (peek === undefined) return {};
-    return { onClick: () => revealTarget(peek, "peek"), title: "Click to see the target" };
+  function cellClick(index: number): { onClick?: () => void; title?: string } {
+    if (view.mode === "done" || index !== intervalCellIndex) return {};
+    return { onClick: toggleIntervalClock, title: "Click to switch between remaining and elapsed" };
   }
 
   return (
@@ -309,9 +250,23 @@ export default function MiniHud() {
         data-tauri-drag-region
       >
         {view.cells.map((cell, i) => (
-          <Cell key={i} cell={cell} last={i === intervalCellIndex} {...cellClick(cell, i)} />
+          <Cell key={i} cell={cell} last={i === intervalCellIndex} {...cellClick(i)} />
         ))}
       </div>
+
+      {view.strip !== null && (
+        <div className="hud-strip" data-tauri-drag-region>
+          <span data-tauri-drag-region>
+            <span className="hud-strip-label" data-tauri-drag-region>Target </span>
+            <span style={{ color: view.strip.targetColor }} data-tauri-drag-region>
+              {view.strip.target}
+            </span>
+          </span>
+          {view.strip.next !== null && (
+            <span className="hud-strip-next" data-tauri-drag-region>{view.strip.next}</span>
+          )}
+        </div>
+      )}
 
       <div className="hud-bar" onDoubleClick={(e) => e.stopPropagation()}>
         <button className="hud-btn" type="button" aria-label="Back to full Player" onClick={backToPlayer}>

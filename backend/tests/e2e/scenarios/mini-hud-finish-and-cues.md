@@ -9,7 +9,7 @@ application: TrainerPro QA.app
 ## Purpose
 
 Exercise what only the running application can show: the HUD window growing
-for a caption, the target reveals, the end chime, and the hand-over from the
+for a caption, the target strip, the end chime, and the hand-over from the
 HUD to the summary. The view rules themselves belong to
 `frontend/miniHud.test.mjs`.
 
@@ -32,23 +32,22 @@ HUD to the summary. The view rules themselves belong to
 2. Click the stats row, then press `d`. Expect the large strip to open in
    place and then collapse back to the single line.
 3. Select **Start**, then **Mini**. Expect the main window to hide and the HUD
-   to show watts, rpm, bpm and the interval clock.
-4. Wait until 30 seconds into the warm-up. Expect a caption below the strip
-   reading **Welcome! Ease into it.**, the four cells and their labels still
-   visible, and the caption to disappear with the window back to the strip.
-   Watch the watts cell meanwhile: the ramp's rising target must not replace
-   the reading.
-5. Click the watts cell. Expect the target with an arrow and the label
-   **target** for about 1.5 seconds, then the reading again.
-6. Hover the HUD and select skip. Expect the watts cell to show the interval's
-   target labelled **new target** and the rpm cell to show **90** labelled
-   **new target**, each for about 1.5 seconds or until its reading is within
-   5 % of the target, whichever comes first.
-7. Click the rpm cell. Expect **90** labelled **target** for about 1.5
-   seconds, even when the cadence is already on target.
-8. Raise the intensity by 1 % from the bar. Expect both cells to keep their
-   readings: the power is still within 5 % of the new target, so nothing
-   flashes.
+   to show watts, rpm, bpm and the interval clock over a target line reading
+   **TARGET** and the warm-up's watts. The window is 124 px tall and the
+   values are the same size as before (30 px).
+4. Wait until 30 seconds into the warm-up. Expect a caption below the HUD
+   reading **Welcome! Ease into it.**, the four cells, their labels and the
+   target line still visible, and the caption to disappear with the window
+   back to 124 px. Clicking the watts or rpm cell does nothing.
+5. Hover the HUD and select skip. Expect the target line to read the
+   interval's watts and **90 rpm**, without either cell replacing its reading.
+6. Raise the intensity by 1 % from the bar. Expect the target line's watts to
+   rise to match the trainer's new target.
+7. Turn ERG off from the bar. Expect the target line to stay and turn amber;
+   turn ERG back on.
+8. Watch the last five seconds of the interval. Expect the clock to turn
+   amber and **next** with the following interval's watts to appear on the
+   right of the target line, and to leave once the new interval starts.
 9. Select skip until the cool-down is the current interval, then skip once
    more to complete the workout. Expect the end chime once, the HUD green with
    ride totals and **Workout complete · summary in N s** counting down, and
