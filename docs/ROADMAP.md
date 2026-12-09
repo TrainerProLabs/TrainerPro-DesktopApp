@@ -13,7 +13,7 @@ Manual checks below remain open until supported by live evidence.
   mappings, interrupted holds, recovery, and firmware compatibility.
 - Verify the estimated speed/distance Settings option in packaged TrainerPro QA.
 - Run the [mini HUD finish and cues](../backend/tests/e2e/scenarios/mini-hud-finish-and-cues.md)
-  scenario in packaged TrainerPro QA; the HUD caption resize, the 124 px
+  scenario in packaged TrainerPro QA; the HUD caption resize, the
   target strip and the end chime from a hidden main window are unverified,
   and Windows is untested.
 - Validate estimated indoor speed/distance with a disposable Garmin upload,

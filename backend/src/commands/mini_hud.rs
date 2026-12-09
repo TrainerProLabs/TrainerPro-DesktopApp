@@ -23,7 +23,9 @@ const MAIN_WINDOW_LABEL: &str = "main";
 const HUD_ROUTE: &str = "index.html?view=hud";
 /// Logical size of the HUD: 400 wide, the cells over the target strip.
 const HUD_WIDTH_PX: f64 = 400.0;
-const HUD_CELLS_HEIGHT_PX: f64 = 100.0;
+/// The cells, sized to their content; the control bar slides over their
+/// labels (`.hud-cell` in `styles.css`).
+const HUD_CELLS_HEIGHT_PX: f64 = 76.0;
 /// The target line under the cells (`.hud-strip` in `styles.css`).
 const HUD_TARGET_STRIP_HEIGHT_PX: f64 = 24.0;
 /// The HUD without a caption: the cells plus the target strip.

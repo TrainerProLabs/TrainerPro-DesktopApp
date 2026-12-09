@@ -2015,10 +2015,10 @@ html.hud-window #root {
 .hud {
   position: relative;
   width: 100%;
-  /* The cells (100px) over the target strip (24px), matching the window's
+  /* The cells (76px) over the target strip (24px), matching the window's
      base height in `commands/mini_hud.rs`; it keeps this height when the
      window grows for a caption. */
-  flex: 0 0 124px;
+  flex: 0 0 100px;
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -2078,8 +2078,10 @@ html.hud-window #root {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 18px 0 10px;
+  /* Sized to the content, so no blank band sits under the labels; the
+     30px control bar slides up over the gap and the labels, never the values. */
+  gap: 4px;
+  padding: 16px 0 15px;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   min-width: 0;
 }

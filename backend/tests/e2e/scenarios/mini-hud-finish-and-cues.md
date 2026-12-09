@@ -33,12 +33,14 @@ HUD to the summary. The view rules themselves belong to
    place and then collapse back to the single line.
 3. Select **Start**, then **Mini**. Expect the main window to hide and the HUD
    to show watts, rpm, bpm and the interval clock over a target line reading
-   **TARGET** and the warm-up's watts. The window is 124 px tall and the
-   values are the same size as before (30 px).
+   **TARGET** and the warm-up's watts, with no blank band between the cell
+   labels and the target line. The window is 100 px tall and the values are
+   30 px. Hovering slides the control bar over the labels; the values and the
+   target line stay visible.
 4. Wait until 30 seconds into the warm-up. Expect a caption below the HUD
    reading **Welcome! Ease into it.**, the four cells, their labels and the
    target line still visible, and the caption to disappear with the window
-   back to 124 px. Clicking the watts or rpm cell does nothing.
+   back to 100 px. Clicking the watts or rpm cell does nothing.
 5. Hover the HUD and select skip. Expect the target line to read the
    interval's watts and **90 rpm**, without either cell replacing its reading.
 6. Raise the intensity by 1 % from the bar. Expect the target line's watts to
