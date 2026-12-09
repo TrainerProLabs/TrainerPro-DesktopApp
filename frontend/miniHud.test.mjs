@@ -3,13 +3,12 @@ import { build } from "esbuild";
 import { before, test } from "node:test";
 
 let hudView;
-let changedTargets;
 before(async () => {
   const result = await build({
     entryPoints: [new URL("./miniHud.ts", import.meta.url).pathname],
     bundle: true, format: "esm", platform: "node", write: false,
   });
-  ({ hudView, changedTargets } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
+  ({ hudView } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
 });
 
 const AMBER = "#d29922";
@@ -53,8 +52,7 @@ function input(overrides = {}) {
     cue: null,
     error: null,
     showIntervalElapsed: false,
-    powerTargetReveal: null,
-    cadenceTargetReveal: null,
+    nextSegment: { kind: "steady", label: "Recovery", note: null, duration_s: 300, start_pct: 56, end_pct: 56, cadence_rpm: null },
     doneHoldRemainingS: null,
     ...overrides,
   };
@@ -133,7 +131,7 @@ test("the interval clock turns amber inside the last five seconds", () => {
   const v = hudView(input({ player: player({ seg_remaining_s: 4 }) }));
   assert.equal(v.cells[3].value, "0:04");
   assert.equal(v.cells[3].color, AMBER);
-  assert.equal(v.cells[3].label, "interval", "no next-target preview");
+  assert.equal(v.cells[3].label, "interval");
 });
 
 test("paused: sensors dim, label says paused, bar pinned, amber accent", () => {
@@ -193,106 +191,55 @@ test("a cue goes to the caption and leaves the bar to the controls and errors", 
   assert.equal(hudView(input()).caption, null);
 });
 
-test("a revealed power target replaces the reading and says why", () => {
-  const offTarget = { power_w: 150, cadence_rpm: 92, heart_rate_bpm: 152, power_smoothed_3s_w: 150 };
-  const flashed = hudView(input({ measurement: offTarget, powerTargetReveal: "new" }));
-  assert.equal(flashed.cells[0].value, "230");
-  assert.equal(flashed.cells[0].label, "new target");
-  assert.equal(flashed.cells[0].showsTarget, true);
-  assert.equal(flashed.cells[0].guidance, undefined);
-  // 230 W of a 250 W FTP is threshold, the same colour rule as the reading.
-  assert.equal(flashed.cells[0].color, AMBER);
-  const peeked = hudView(input({ powerTargetReveal: "peek" }));
-  assert.equal(peeked.cells[0].label, "target");
-  // The other cells keep their readings.
-  assert.equal(peeked.cells[1].value, "92");
+test("the strip always shows the interval's target", () => {
+  const v = hudView(input({ player: player({ target_cadence_rpm: 90 }) }));
+  assert.equal(v.strip.target, "230 W · 90 rpm");
+  assert.equal(v.strip.targetColor, "#e6edf3");
+  assert.equal(v.strip.next, null, "no preview mid-interval");
+  assert.equal(hudView(input()).strip.target, "230 W", "no cadence target, no rpm");
 });
 
-test("a new target is not flashed once the reading is on it", () => {
-  // 238 W against 230 W and 92 rpm against 95 rpm are both within 5 %.
-  const onTarget = hudView(input({
-    player: player({ target_cadence_rpm: 95 }),
-    powerTargetReveal: "new",
-    cadenceTargetReveal: "new",
-  }));
-  assert.equal(onTarget.cells[0].value, "238");
-  assert.equal(onTarget.cells[0].showsTarget, undefined);
-  assert.equal(onTarget.cells[1].value, "92");
-  assert.equal(onTarget.cells[1].showsTarget, undefined);
-  // Off the cadence target, the rpm cell flashes it.
-  const spinning = hudView(input({
-    player: player({ target_cadence_rpm: 110 }),
-    cadenceTargetReveal: "new",
-  }));
-  assert.equal(spinning.cells[1].value, "110");
-  assert.equal(spinning.cells[1].label, "new target");
-  // A click asks for the target, so a peek shows it even when on target.
-  const peeked = hudView(input({ powerTargetReveal: "peek" }));
-  assert.equal(peeked.cells[0].value, "230");
+test("the strip's target is the runtime's, intensity included", () => {
+  assert.equal(hudView(input({ player: player({ intensity: 0.95, target_power_w: 219 }) })).strip.target, "219 W");
+  assert.equal(hudView(input({ player: player({ intensity: 1.05, target_power_w: 242 }) })).strip.target, "242 W");
 });
 
-test("the rpm cell reveals a cadence target the same way", () => {
-  const withTarget = input({
-    player: player({ target_cadence_rpm: 95 }),
-    cadenceTargetReveal: "peek",
-  });
-  const v = hudView(withTarget);
-  assert.equal(v.cells[1].value, "95");
-  assert.equal(v.cells[1].label, "target");
-  assert.equal(v.cells[1].showsTarget, true);
-  assert.equal(v.cells[0].value, "238");
+test("an open interval reads open; ERG off turns the target amber", () => {
+  const open = hudView(input({ player: player({ target_power_w: null, target_cadence_rpm: 85 }) }));
+  assert.equal(open.strip.target, "open · 85 rpm");
+  const ergOff = hudView(input({ player: player({ erg_enabled: false }) }));
+  assert.equal(ergOff.strip.target, "230 W");
+  assert.equal(ergOff.strip.targetColor, AMBER);
 });
 
-test("only a live cell with a target can be peeked", () => {
-  const both = hudView(input({ player: player({ target_cadence_rpm: 95 }) }));
-  assert.equal(both.cells[0].peek, "power");
-  assert.equal(both.cells[1].peek, "cadence");
-  assert.equal(both.cells[2].peek, undefined);
-  // No cadence target, and an open interval has no power target.
-  const open = hudView(input({ player: player({ target_power_w: null }), powerTargetReveal: "peek" }));
-  assert.equal(open.cells[0].peek, undefined);
-  assert.equal(open.cells[0].showsTarget, undefined);
-  assert.equal(open.cells[1].peek, undefined);
-  // Paused readings are not being steered by, so nothing is revealed.
-  const paused = hudView(input({ player: player({ phase: "paused" }), powerTargetReveal: "new" }));
-  assert.equal(paused.cells[0].peek, undefined);
-  assert.equal(paused.cells[0].showsTarget, undefined);
-});
-
-const targets = (overrides = {}) => ({
-  riding: true, segIdx: 3, intensity: 1, targetPowerW: 230, targetCadenceRpm: null, ...overrides,
-});
-
-test("a new interval flashes the targets it changed", () => {
-  const next = targets({ segIdx: 4, targetPowerW: 180, targetCadenceRpm: 95 });
-  assert.deepEqual(changedTargets(targets(), next), { power: true, cadence: true });
-  // Same watts in the next interval is not news; an open one has no target.
-  assert.deepEqual(changedTargets(targets(), targets({ segIdx: 4 })), { power: false, cadence: false });
-  assert.deepEqual(
-    changedTargets(targets(), targets({ segIdx: 4, targetPowerW: null })),
-    { power: false, cadence: false },
+test("the next target shows only in the interval's last five seconds", () => {
+  assert.equal(hudView(input({ player: player({ seg_remaining_s: 6 }) })).strip.next, null);
+  assert.equal(hudView(input({ player: player({ seg_remaining_s: 5 }) })).strip.next, "next 140 W");
+  assert.equal(
+    hudView(input({ player: player({ seg_remaining_s: 5, intensity: 1.1 }) })).strip.next,
+    "next 154 W",
+    "at the current intensity",
   );
 });
 
-test("an intensity change flashes the power target only", () => {
-  const before = targets({ targetCadenceRpm: 95 });
-  const after = targets({ intensity: 1.01, targetPowerW: 232, targetCadenceRpm: 95 });
-  assert.deepEqual(changedTargets(before, after), { power: true, cadence: false });
+test("the next preview: open, last interval, no FTP, not while paused", () => {
+  const ending = player({ seg_remaining_s: 3 });
+  const freeride = { kind: "freeride", label: "", note: null, duration_s: 600, start_pct: 0, end_pct: 0, cadence_rpm: null };
+  assert.equal(hudView(input({ player: ending, nextSegment: freeride })).strip.next, "next open");
+  assert.equal(hudView(input({ player: ending, nextSegment: null })).strip.next, null, "last interval");
+  assert.equal(hudView(input({ player: ending, ftpW: null })).strip.next, null, "no FTP to scale by");
+  assert.equal(hudView(input({ player: player({ seg_remaining_s: 3, phase: "paused" }) })).strip.next, null);
 });
 
-test("a ramp moving its target inside an interval does not flash", () => {
-  assert.deepEqual(changedTargets(targets(), targets({ targetPowerW: 231 })), { power: false, cadence: false });
-});
-
-test("nothing flashes on the first state or while not riding", () => {
-  const next = targets({ segIdx: 4, targetPowerW: 180 });
-  assert.deepEqual(changedTargets(null, next), { power: false, cadence: false });
-  assert.deepEqual(changedTargets(targets(), { ...next, riding: false }), { power: false, cadence: false });
+test("before the start the strip waits for a target instead of saying open", () => {
+  const v = hudView(input({ player: player({ phase: "ready", target_power_w: null }) }));
+  assert.equal(v.strip.target, "–");
 });
 
 test("finished but not yet recorded: live totals, green, no summary promised yet", () => {
   const v = hudView(input({ player: player({ phase: "finished" }), doneHoldRemainingS: 3 }));
   assert.equal(v.mode, "done");
+  assert.equal(v.strip, null);
   assert.equal(v.accent, GREEN);
   assert.equal(v.barPinned, true);
   assert.deepEqual(v.cells.map((c) => c.value), ["210", "220", "30:28", "30"]);
@@ -310,6 +257,7 @@ test("done: totals replace the live cells and the bar pins green", () => {
   };
   const v = hudView(input({ player: null, summary }));
   assert.equal(v.mode, "done");
+  assert.equal(v.strip, null);
   assert.equal(v.accent, GREEN);
   assert.equal(v.barPinned, true);
   assert.deepEqual(v.cells.map((c) => c.value), ["212", "224", "59:50", "147", "55"]);
@@ -324,5 +272,6 @@ test("no ride loaded", () => {
   const v = hudView(input({ player: null }));
   assert.equal(v.mode, "empty");
   assert.equal(v.cells.length, 0);
+  assert.equal(v.strip, null);
   assert.equal(v.status.text, "No ride loaded");
 });

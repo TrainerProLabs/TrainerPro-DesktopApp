@@ -2002,8 +2002,12 @@ html.hud-window #root {
 .hud {
   position: relative;
   width: 100%;
-  /* The strip keeps its height when the window grows for a caption. */
+  /* The cells (76px) over the target strip (24px), matching the window's
+     base height in `commands/mini_hud.rs`; it keeps this height when the
+     window grows for a caption. */
   flex: 0 0 100px;
+  display: flex;
+  flex-direction: column;
   box-sizing: border-box;
   border-radius: 14px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -2015,17 +2019,56 @@ html.hud-window #root {
   color: var(--fg);
   cursor: default;
 }
+/* The cells and the control bar that slides over their labels. The bar is
+   clipped here, so it never covers the target strip below. */
+.hud-main {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
 .hud-cells {
   display: grid;
   align-items: start;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
+}
+/* The interval's target, always in view; the next one in its last seconds. */
+.hud-strip {
+  flex: 0 0 24px;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px 3px;
+  background: rgba(255, 255, 255, 0.05);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+  white-space: nowrap;
+}
+.hud-strip-label {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.hud-strip-next {
+  font-weight: 600;
+  color: var(--warn);
 }
 .hud-cell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 2px;
-  padding: 18px 0 10px;
+  /* Sized to the content, so no blank band sits under the labels; the
+     30px control bar slides up over the gap and the labels, never the values. */
+  gap: 4px;
+  padding: 16px 0 15px;
   border-right: 1px solid rgba(255, 255, 255, 0.08);
   min-width: 0;
 }

@@ -7,6 +7,7 @@ import type {
   DeviceStatusEvent,
   PlayerMeasurement,
   PlayerState,
+  WorkoutSegmentRow,
 } from "./ipc";
 import { fmtDuration } from "./ipc";
 import { zoneColor } from "./zones";
@@ -15,9 +16,6 @@ import { zoneColor } from "./zones";
 export const HUD_ENDING_LEAD_S = 5;
 /** A reading within this fraction of its target is "hold", as in the Player. */
 export const HUD_ON_TARGET_TOLERANCE = 0.05;
-/** How long a cell shows its target, flashed or clicked, before the reading
-    returns. A flash also ends as soon as the reading is on target. */
-export const HUD_TARGET_REVEAL_S = 1.5;
 /** How long the finished HUD holds the totals before the summary opens. */
 export const HUD_DONE_HOLD_S = 4;
 /** Colours shared with the app theme (`styles.css` tokens). */
@@ -33,41 +31,6 @@ export type HudMode = "empty" | "ready" | "riding" | "paused" | "reconnecting" |
 /** What the rider should do to meet the target: more, less, or stay. */
 export type HudGuidance = "up" | "down" | "hold";
 
-/** Why a cell shows its target instead of the live reading: the target
-    just changed, or the rider clicked the cell to check it. */
-export type HudTargetReveal = "new" | "peek";
-
-/** The parts of the player state that decide whether a target changed. */
-export interface HudTargetSnapshot {
-  riding: boolean;
-  segIdx: number | null;
-  intensity: number;
-  targetPowerW: number | null;
-  targetCadenceRpm: number | null;
-}
-
-/** Which cells should flash a new target. A target counts as new only when
-    the interval or the intensity changed with it, so a ramp, whose target
-    moves every second, flashes once at its start and not again. */
-export function changedTargets(
-  previous: HudTargetSnapshot | null,
-  next: HudTargetSnapshot,
-): { power: boolean; cadence: boolean } {
-  if (previous === null || !next.riding) return { power: false, cadence: false };
-  const prescriptionChanged =
-    next.segIdx !== previous.segIdx || next.intensity !== previous.intensity;
-  return {
-    power:
-      prescriptionChanged &&
-      next.targetPowerW !== null &&
-      next.targetPowerW !== previous.targetPowerW,
-    cadence:
-      prescriptionChanged &&
-      next.targetCadenceRpm !== null &&
-      next.targetCadenceRpm !== previous.targetCadenceRpm,
-  };
-}
-
 export interface HudCell {
   value: string;
   label: string;
@@ -81,10 +44,14 @@ export interface HudCell {
   dimmed?: boolean;
   /** A red dot before the label marks a sensor fault. */
   fault?: boolean;
-  /** The value is the target, not a reading; an arrow glyph marks it. */
-  showsTarget?: boolean;
-  /** Clicking the cell peeks at this target. Absent when there is none. */
-  peek?: "power" | "cadence";
+}
+
+/** The line under the cells: the interval's target, always, and in the
+    interval's last seconds the next interval's target. */
+export interface HudStrip {
+  target: string;
+  targetColor: string;
+  next: string | null;
 }
 
 export interface HudStatus {
@@ -102,6 +69,8 @@ export interface HudView {
   barPinned: boolean;
   /** Text for the bar slot, replacing the controls while present. */
   status: HudStatus | null;
+  /** Target line under the cells; absent when there is no ride to steer. */
+  strip: HudStrip | null;
   /** Workout text cue for the caption below the strip. */
   caption: string | null;
   intensityPct: number;
@@ -116,6 +85,8 @@ export interface HudInput {
   ftpW: number | null;
   /** Planned length of the current interval, for the progress line. */
   segmentDurationS: number | null;
+  /** The interval after the current one, for the strip's preview. */
+  nextSegment: WorkoutSegmentRow | null;
   trainer: DeviceStatusEvent | null;
   hrm: DeviceStatusEvent | null;
   /** Set once the ride is recorded; the HUD then shows totals. */
@@ -126,10 +97,6 @@ export interface HudInput {
   error: string | null;
   /** Interval clock counts up instead of down (click to toggle). */
   showIntervalElapsed: boolean;
-  /** Set while the watts cell shows its target instead of the reading. */
-  powerTargetReveal: HudTargetReveal | null;
-  /** The same for the rpm cell and the cadence target. */
-  cadenceTargetReveal: HudTargetReveal | null;
   /** Whole seconds until the finished HUD opens the summary. */
   doneHoldRemainingS: number | null;
 }
@@ -149,15 +116,29 @@ export function guidance(reading: number | null, target: number | null): HudGuid
   return "hold";
 }
 
-/** A clicked peek always shows; a flashed new target is only worth the
-    cell while the rider still has to move to it. */
-function showsReveal(reveal: HudTargetReveal | null, current: HudGuidance | undefined): boolean {
-  return reveal === "peek" || (reveal === "new" && current !== "hold");
-}
-
-const REVEAL_LABELS: Record<HudTargetReveal, string> = { new: "new target", peek: "target" };
 const POWER_WORDS: Record<HudGuidance, string> = { up: "push", down: "ease", hold: "hold" };
 const CADENCE_WORDS: Record<HudGuidance, string> = { up: "spin up", down: "slow", hold: "hold" };
+
+/** The strip's target: the runtime's own watts, so intensity is already in
+    them, and the cadence target when the interval has one. */
+function targetText(mode: HudMode, targetW: number | null, cadenceRpm: number | null): string {
+  const cadence = cadenceRpm !== null ? ` · ${cadenceRpm} rpm` : "";
+  if (targetW !== null) return `${targetW} W${cadence}`;
+  // Before the start the runtime has set no target yet; that is not "open".
+  return mode === "ready" ? "–" : `open${cadence}`;
+}
+
+/** The next interval's starting target at the current intensity. */
+function nextTargetText(
+  next: WorkoutSegmentRow | null,
+  ftpW: number | null,
+  intensity: number,
+): string | null {
+  if (next === null) return null;
+  if (next.kind === "freeride") return "next open";
+  if (ftpW === null || ftpW <= 0) return null;
+  return `next ${Math.round((next.start_pct / PERCENT_SCALE) * ftpW * intensity)} W`;
+}
 
 function powerColor(power: number | null, ftpW: number | null): string {
   if (power === null) return HUD_COLOR_MUTED;
@@ -192,6 +173,7 @@ function doneView(cells: HudCell[], doneHoldRemainingS: number | null): HudView 
     progress: { fraction: 1, color: HUD_COLOR_DONE, dashed: false },
     barPinned: true,
     status: doneStatus(doneHoldRemainingS),
+    strip: null,
     caption: null,
     intensityPct: PERCENT_SCALE,
     ergEnabled: true,
@@ -227,14 +209,13 @@ export function hudView(input: HudInput): HudView {
     measurement,
     ftpW,
     segmentDurationS,
+    nextSegment,
     trainer,
     hrm,
     summary,
     cue,
     error,
     showIntervalElapsed,
-    powerTargetReveal,
-    cadenceTargetReveal,
     doneHoldRemainingS,
   } = input;
   if (summary !== null && player === null) {
@@ -253,6 +234,7 @@ export function hudView(input: HudInput): HudView {
       progress: EMPTY_PROGRESS,
       barPinned: true,
       status: { text: "No ride loaded", color: HUD_COLOR_MUTED },
+      strip: null,
       caption: null,
       intensityPct: PERCENT_SCALE,
       ergEnabled: true,
@@ -318,47 +300,24 @@ export function hudView(input: HudInput): HudView {
         ? `rpm · ${cadenceTarget} target`
         : "rpm";
 
-  // A target is on offer only while the ride is live; paused and
-  // reconnecting cells are not readings the rider is steering by.
-  const powerPeek = live && target !== null ? ("power" as const) : undefined;
-  const cadencePeek = live && cadenceTarget !== null ? ("cadence" as const) : undefined;
-
   const cells: HudCell[] = [
     reconnecting
       ? { value: "–", label: powerLabel, color: HUD_COLOR_MUTED, labelColor: HUD_COLOR_FAULT, fault: true }
-      : powerPeek !== undefined && powerTargetReveal !== null && showsReveal(powerTargetReveal, powerGuidance)
-        ? {
-            value: String(target),
-            label: REVEAL_LABELS[powerTargetReveal],
-            color: powerColor(target, ftpW),
-            showsTarget: true,
-            peek: powerPeek,
-          }
-        : {
-            value: dash(power),
-            label: powerLabel,
-            guidance: powerGuidance,
-            color: zone,
-            labelColor: !player.erg_enabled && !open ? HUD_COLOR_CHANGED : undefined,
-            dimmed: paused,
-            peek: powerPeek,
-          },
-    cadencePeek !== undefined && cadenceTargetReveal !== null && showsReveal(cadenceTargetReveal, cadenceGuidance)
-      ? {
-          value: String(cadenceTarget),
-          label: REVEAL_LABELS[cadenceTargetReveal],
-          color: HUD_COLOR_NEUTRAL,
-          showsTarget: true,
-          peek: cadencePeek,
-        }
       : {
-          value: dash(cadence),
-          label: cadenceLabel,
-          guidance: cadenceGuidance,
-          color: cadence === null ? HUD_COLOR_MUTED : HUD_COLOR_NEUTRAL,
+          value: dash(power),
+          label: powerLabel,
+          guidance: powerGuidance,
+          color: zone,
+          labelColor: !player.erg_enabled && !open ? HUD_COLOR_CHANGED : undefined,
           dimmed: paused,
-          peek: cadencePeek,
         },
+    {
+      value: dash(cadence),
+      label: cadenceLabel,
+      guidance: cadenceGuidance,
+      color: cadence === null ? HUD_COLOR_MUTED : HUD_COLOR_NEUTRAL,
+      dimmed: paused,
+    },
     hrmLost
       ? { value: "–", label: "hrm lost", color: HUD_COLOR_MUTED, labelColor: HUD_COLOR_FAULT, fault: true }
       : { value: dash(heartRate), label: "bpm", color: heartRate === null ? HUD_COLOR_MUTED : HUD_COLOR_NEUTRAL, dimmed: paused },
@@ -401,6 +360,11 @@ export function hudView(input: HudInput): HudView {
     progress: { fraction, color: progressColor, dashed: open },
     barPinned: reconnecting || paused || mode === "ready",
     status,
+    strip: {
+      target: targetText(mode, target, cadenceTarget),
+      targetColor: player.erg_enabled ? HUD_COLOR_NEUTRAL : HUD_COLOR_CHANGED,
+      next: ending ? nextTargetText(nextSegment, ftpW, player.intensity) : null,
+    },
     caption: cue,
     intensityPct,
     ergEnabled: player.erg_enabled,
