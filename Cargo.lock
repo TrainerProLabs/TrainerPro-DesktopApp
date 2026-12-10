@@ -4687,6 +4687,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "futures",
+ "iana-time-zone",
  "keyring",
  "regex",
  "reqwest 0.12.28",
@@ -4741,11 +4742,14 @@ version = "0.1.0"
 dependencies = [
  "base64 0.22.1",
  "chrono",
+ "getrandom 0.3.4",
  "reqwest 0.12.28",
  "serde",
  "serde_json",
+ "sha2",
  "thiserror 2.0.19",
  "tokio",
+ "url",
 ]
 
 [[package]]

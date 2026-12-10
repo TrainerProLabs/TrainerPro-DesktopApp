@@ -13,8 +13,9 @@ Use disposable simulated rides for uploads.
    absent from Connections and its schedules are absent from Next Up and Library.
    Garmin remains connected; recorded Activities, local copies, snapshots, FIT
    export, and existing Garmin upload markers remain available.
-2. In Settings → Connections, verify Garmin is the only provider and offers
-   plan synchronization and Activity uploads. Refresh and verify sync status
+2. In Settings → Connections, verify Garmin and Harness are the only providers.
+   Garmin offers plan synchronization and Activity uploads; Harness offers plan
+   synchronization only. Refresh and verify sync status
    without changing the account identity or upload receipts.
 3. Open Workouts. Verify cached Next Up items render, refresh completes, and
    existing provider schedules remain executable. Labels use the schedule's

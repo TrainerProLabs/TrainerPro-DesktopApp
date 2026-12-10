@@ -1,0 +1,55 @@
+{
+  "items": [
+    {
+      "id": "6f1c1f43-6c55-4f0e-9a43-1c7a2a4c1a03",
+      "revision": 1,
+      "state": "scheduled",
+      "recorded_at": "2030-01-01T08:00:00Z",
+      "plan_change_id": "0b8d6c51-7d55-4a0d-8e8f-0d3a8d1b2c01",
+      "data": {
+        "date": "2030-01-03",
+        "local_time": null,
+        "timezone": "Europe/Zurich",
+        "sport": "strength",
+        "duration_seconds": 1800,
+        "title": "Synthetic strength circuit",
+        "purpose": "General strength",
+        "notes": "3 rounds: squats, lunges, planks.",
+        "fixed": false,
+        "selected_thresholds": [],
+        "workout_definition": null
+      }
+    },
+    {
+      "id": "6f1c1f43-6c55-4f0e-9a43-1c7a2a4c1a04",
+      "revision": 2,
+      "state": "scheduled",
+      "recorded_at": "2030-01-01T09:00:00Z",
+      "plan_change_id": "0b8d6c51-7d55-4a0d-8e8f-0d3a8d1b2c02",
+      "data": {
+        "date": "2030-01-04",
+        "local_time": null,
+        "timezone": "Europe/Zurich",
+        "sport": "cycling",
+        "duration_seconds": 3600,
+        "title": "Synthetic endurance",
+        "purpose": "Aerobic base",
+        "notes": null,
+        "fixed": false,
+        "selected_thresholds": [],
+        "workout_definition": {
+          "format": "WorkoutSpec",
+          "version": 1,
+          "title": "Synthetic endurance",
+          "prescription": {
+            "sport": "cycling",
+            "steps": [
+              { "type": "steady", "duration_seconds": 3600, "power": { "type": "percent_ftp", "percent": 68 } }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "next_cursor": null
+}

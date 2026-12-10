@@ -1,5 +1,6 @@
 import type { ComponentType } from "react";
 import GarminSignIn from "./GarminSignIn";
+import HarnessSignIn from "./HarnessSignIn";
 
 export interface SignInProps {
   disabled: boolean;
@@ -9,4 +10,5 @@ export interface SignInProps {
 // Authentication forms are provider-specific. The backend owns capabilities.
 export const SIGN_IN_FORMS: Record<string, ComponentType<SignInProps>> = {
   garmin: GarminSignIn,
+  harness: HarnessSignIn,
 };

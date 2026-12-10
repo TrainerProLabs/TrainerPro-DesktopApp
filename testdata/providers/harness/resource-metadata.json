@@ -1,0 +1,6 @@
+{
+  "resource": "{{origin}}/mcp",
+  "authorization_servers": ["{{origin}}/oidc"],
+  "scopes_supported": ["coach"],
+  "bearer_methods_supported": ["header"]
+}

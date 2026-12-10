@@ -71,5 +71,13 @@ These are follow-ups, not additional release gates.
 - Develop and integrate a separate AI planning service as a plan source and,
   when supported, an Activity destination, following
   [the provider direction](PRODUCT.md#provider-direction).
+  Plan: [Harness as a Next Up plan source](roadmap-plans/harness-plan-source.md).
+- Run the [Harness planning](../backend/tests/e2e/scenarios/harness-planning.md)
+  scenario in packaged TrainerPro QA once Harness lists the TrainerPro desktop
+  client; live consent, the loopback redirect and Windows sign-in are unverified.
+- Move TrainerPro's Harness OAuth client document from
+  `harness-cloud.prolabs.space` to a stable TrainerPro-owned origin, so that
+  sign-in on other Harness installs doesn't depend on that deployment. Changing
+  the client URL needs coordinated Harness and TrainerPro releases.
 - Evaluate recommendation quality, privacy, continuity, and operating cost
   before broader distribution.

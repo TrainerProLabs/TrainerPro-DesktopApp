@@ -9,6 +9,7 @@ capabilities TrainerPro supports:
 | Provider       | Capability                                                              | Connection             |
 | -------------- | ----------------------------------------------------------------------- | ---------------------- |
 | Garmin Connect | Read scheduled cycling workouts; upload completed Activities on request | Garmin browser sign-in |
+| Harness        | Read scheduled cycling workouts                                         | Harness sign-in in the system browser (OAuth) |
 
 Credentials live in the OS credential manager, isolated between TrainerPro and
 TrainerPro QA. Connection status reflects locally available credentials; it does
@@ -20,6 +21,66 @@ Upgrading from an older version removes retired-provider connections, synced
 workouts, and stored credentials. Recorded Activities and independently owned
 local copies remain available. If the credential store is inaccessible, credential
 removal retries on a later launch.
+
+## Harness
+
+Harness is TrainerPro's AI coaching service. It owns training context, plan
+generation and schedule changes; TrainerPro reads the result.
+
+### Connection
+
+Choose **Sign in to Harness** to open Harness sign-in in the system browser.
+TrainerPro uses OAuth with PKCE and a one-time `127.0.0.1` loopback redirect,
+requesting `openid offline_access coach` for the `<origin>/mcp` resource. The
+client identity is the fixed CIMD document
+`https://harness-cloud.prolabs.space/oauth/trainerpro-desktop.json`, which Harness
+must list in `HARNESS_OAUTH_CLIENTS`. **Cancel sign-in** or a ten-minute timeout
+ends an abandoned attempt. The account is the OIDC subject of the sign-in; another
+account requires disconnecting first.
+
+Access tokens last ten minutes. The rotated refresh token is stored in the system
+credential manager before each schedule read. A 401 or rejected refresh token
+removes local credentials and shows **sign in required**; a 503 means Harness could
+not verify the grant and is reported as a transient sync error. Harness grants
+lapse after 90 days without use or 365 days after consent, and disconnecting
+TrainerPro on the Harness website revokes access immediately.
+
+TrainerPro talks to `https://harness-cloud.prolabs.space`. Debug and TrainerPro
+QA builds read `TRAINERPRO_HARNESS_ORIGIN` to target another Harness deployment,
+such as a `./deploy/local` tunnel; release builds ignore it. Sign-in on any
+deployment still depends on the production-hosted client document.
+
+### Scheduled cycling workouts
+
+Sync runs after connection, once when Workouts first opens, and through **Refresh**
+or **Sync now**. It reads every page of Harness's current schedule
+(`GET /api/v1/scheduled-workouts?view=current`) from seven days before through
+three days after today. Harness supplies WorkoutSpec/1, which TrainerPro validates
+with `tp-core` without conversion. The Harness workout ID is the schedule identity
+and its revision is stored as the external revision, so moves and revisions update
+the cached schedule in place. Timed workouts keep Harness's local time and zone;
+all-day workouts use the machine's local zone.
+
+Running, strength and other non-cycling sessions are skipped without a sync issue.
+A cycling session whose definition is missing or invalid is reported as an issue
+and keeps its last good cached copy. Cancelled workouts, and workouts missing from
+a complete read, are retired. A failed or partial read preserves the cache.
+Cached workouts execute offline; workouts more than three days ahead are not
+cached. Provider edits cannot change loaded rides or Activity snapshots.
+
+Harness also delivers cycling workouts to a linked Garmin calendar. With both
+connections, the same session can appear twice in Next Up; TrainerPro does not
+infer identity from equal content, so connect one source for plans.
+
+Disconnecting removes local tokens and retires Harness schedules while preserving
+local copies and Activities. It does not revoke the grant on Harness; remove it on
+the Harness website. TrainerPro never writes plans, completions or Activities to
+Harness.
+
+Automated tests use an in-process stub serving synthetic contract fixtures in
+`testdata/providers/harness/`. Live sign-in, schedule reads and Windows behavior
+remain manual validation boundaries; see the
+[Harness planning scenario](../backend/tests/e2e/scenarios/harness-planning.md).
 
 ## Garmin Connect
 

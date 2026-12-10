@@ -1,0 +1,7 @@
+{
+  "issuer": "{{origin}}/oidc",
+  "authorization_endpoint": "{{origin}}/oidc/auth",
+  "token_endpoint": "{{origin}}/oidc/token",
+  "code_challenge_methods_supported": ["S256"],
+  "grant_types_supported": ["authorization_code", "refresh_token"]
+}

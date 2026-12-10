@@ -17,6 +17,8 @@ pub struct AppState {
     /// OS credential-vault service name, scoped by the active Tauri bundle id
     /// so production and QA credentials remain isolated.
     pub credential_service: String,
+    /// Harness origin: production, or a developer override in debug/QA builds.
+    pub harness_origin: String,
     pub hub: DeviceHub,
     pub player: tokio::sync::Mutex<Option<PlayerHandle>>,
     /// Last planner_list result; used for edit-URL construction.
