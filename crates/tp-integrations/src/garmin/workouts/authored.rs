@@ -1,4 +1,5 @@
-//! Concrete cycling authoring, sharing bounded timed/repeat framing with running.
+//! Concrete cycling authoring, sharing bounded timed/repeat framing with running,
+//! and descriptive strength sessions carried as one lap-button step.
 use super::*;
 const CYCLING_SPORT_ID: u8 = 2;
 const POWER_TARGET_ID: u8 = 2;
@@ -7,11 +8,31 @@ const PERCENT_UNIT_ID: u16 = 253;
 const MAX_POWER_WATTS: u16 = 2000;
 const MAX_FTP_PERCENT: f64 = 300.0;
 const MAX_CADENCE_RPM: u16 = 300;
+const STRENGTH_SPORT_ID: u8 = 5;
+const INTERVAL_STEP_ID: u8 = 3;
+const LAP_BUTTON_CONDITION_ID: u8 = 1;
+/// Garmin Connect's editor requires an exercise on a strength step; this is the
+/// generic category it saves when no specific exercise is chosen.
+const GENERIC_EXERCISE_CATEGORY: &str = "CARDIO";
+const MAX_WORKOUT_NAME_BYTES: usize = 255;
+const MAX_WORKOUT_DESCRIPTION_BYTES: usize = 4096;
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(tag = "sport", content = "workout", rename_all = "snake_case")]
 pub enum AuthoredWorkout {
     Running(RunningWorkout),
     Cycling(CyclingWorkout),
+    Strength(StrengthWorkout),
+}
+/// A descriptive session delivered as one strength step that the athlete ends with
+/// the lap button. Garmin treats `estimated_seconds` only as an estimate.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct StrengthWorkout {
+    pub name: String,
+    pub description: String,
+    /// Step notes shown on the watch.
+    pub notes: String,
+    pub estimated_seconds: u32,
 }
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
@@ -47,18 +68,21 @@ impl AuthoredWorkout {
         match self {
             Self::Running(w) => &w.name,
             Self::Cycling(w) => &w.name,
+            Self::Strength(w) => &w.name,
         }
     }
     pub fn payload(&self) -> Result<Value, GarminError> {
         match self {
             Self::Running(w) => w.payload(),
             Self::Cycling(w) => w.payload(),
+            Self::Strength(w) => w.payload(),
         }
     }
     pub fn matches(&self, actual: &Value) -> Result<bool, GarminError> {
         match self {
             Self::Running(w) => w.matches(actual),
             Self::Cycling(w) => w.matches(actual),
+            Self::Strength(w) => w.matches(actual),
         }
     }
 }
@@ -228,6 +252,67 @@ fn cycling_steps_match(expected: &Value, actual: &Value) -> bool {
             }
             true
         })
+}
+impl StrengthWorkout {
+    pub fn payload(&self) -> Result<Value, GarminError> {
+        if self.name.trim().is_empty()
+            || self.name.len() > MAX_WORKOUT_NAME_BYTES
+            || self.description.len() > MAX_WORKOUT_DESCRIPTION_BYTES
+            || self.notes.trim().is_empty()
+            || self.notes.chars().count() > MAX_STEP_NOTES_CHARS
+            || self.estimated_seconds == 0
+        {
+            return Err(GarminError::InvalidRequest);
+        }
+        let sport = json!({"sportTypeId":STRENGTH_SPORT_ID,"sportTypeKey":"strength_training"});
+        Ok(
+            json!({"workoutName":self.name,"description":self.description,
+            "sportType":sport,"estimatedDurationInSecs":self.estimated_seconds,
+            "workoutSegments":[{"segmentOrder":1,"sportType":sport,"workoutSteps":[{
+                "type":"ExecutableStepDTO","stepOrder":1,
+                "stepType":{"stepTypeId":INTERVAL_STEP_ID,"stepTypeKey":"interval"},
+                "endCondition":{"conditionTypeId":LAP_BUTTON_CONDITION_ID,"conditionTypeKey":"lap.button"},
+                "targetType":{"workoutTargetTypeId":OPEN_TARGET_ID,"workoutTargetTypeKey":"no.target"},
+                "category":GENERIC_EXERCISE_CATEGORY,"exerciseName":"",
+                "description":self.notes}]}]}),
+        )
+    }
+    /// Verify the single lap-button step, its notes and the workout identity. Garmin's
+    /// estimate and the ignored end-condition value of a lap-button step are not compared.
+    pub fn matches(&self, actual: &Value) -> Result<bool, GarminError> {
+        let expected = self.payload()?;
+        let open = |kind: &Value| {
+            kind["workoutTargetTypeId"]
+                .as_u64()
+                .is_none_or(|id| id == u64::from(OPEN_TARGET_ID))
+        };
+        Ok(actual["workoutName"] == expected["workoutName"]
+            && actual["description"] == expected["description"]
+            && actual["sportType"]["sportTypeId"] == STRENGTH_SPORT_ID
+            && actual["workoutSegments"].as_array().is_some_and(|s| {
+                s.len() == 1
+                    && s[0]["segmentOrder"] == 1
+                    && s[0]["sportType"]["sportTypeId"] == STRENGTH_SPORT_ID
+                    && s[0]["workoutSteps"].as_array().is_some_and(|steps| {
+                        let [step] = steps.as_slice() else {
+                            return false;
+                        };
+                        step["type"] == "ExecutableStepDTO"
+                            && step["stepOrder"] == 1
+                            && step["stepType"]["stepTypeId"] == INTERVAL_STEP_ID
+                            && step["endCondition"]["conditionTypeId"] == LAP_BUTTON_CONDITION_ID
+                            && step["category"] == GENERIC_EXERCISE_CATEGORY
+                            && step["exerciseName"].as_str().unwrap_or_default().is_empty()
+                            && open(&step["targetType"])
+                            && open(&step["secondaryTargetType"])
+                            && step["zoneNumber"].as_u64().unwrap_or(0) == 0
+                            && notes_match(&expected_notes(&expected), &step["description"])
+                    })
+            }))
+    }
+}
+fn expected_notes(payload: &Value) -> Value {
+    payload["workoutSegments"][0]["workoutSteps"][0]["description"].clone()
 }
 impl GarminClient {
     pub async fn create_workout(

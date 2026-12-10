@@ -723,4 +723,4 @@ mod tests {
 }
 
 mod authored;
-pub use authored::{AuthoredWorkout, CyclingPower, CyclingStep, CyclingWorkout};
+pub use authored::{AuthoredWorkout, CyclingPower, CyclingStep, CyclingWorkout, StrengthWorkout};
