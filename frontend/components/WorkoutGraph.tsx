@@ -70,13 +70,13 @@ const TRACE_OLD_PASS_OPACITY = 0.35;
 const CADENCE_TRACE_COLOR = "#fff3a3";
 const CADENCE_TRACE_OPACITY = 0.85;
 const CADENCE_TRACE_OLD_PASS_OPACITY = 0.3;
-/** Menu box estimate, for flipping it away from the graph's edges. */
 /** The ride-position marker: a caret above the plot (sized in CSS, as
     `.graph-now-caret`) and a hairline through it. */
 const NOW_MARKER_COLOR = "#e6edf3";
 const NOW_HAIRLINE_OPACITY = 0.55;
 const NOW_HAIRLINE_WIDTH_PX = 1;
 
+/** Menu box estimate, for flipping it away from the graph's edges. */
 const MENU_WIDTH_PX = 190;
 const MENU_HEIGHT_PX = 44;
 const MENU_POINTER_GAP_PX = 4;
