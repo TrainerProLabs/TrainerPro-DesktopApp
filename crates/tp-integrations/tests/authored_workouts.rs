@@ -177,6 +177,9 @@ fn strength_readback_rejects_changed_structure_notes_or_identity() {
             serde_json::json!({"workoutTargetTypeId": 4}),
         ),
         (&format!("{step}/type"), serde_json::json!("RepeatGroupDTO")),
+        (&format!("{step}/stepOrder"), serde_json::json!(2)),
+        (&format!("{step}/zoneNumber"), serde_json::json!(3)),
+        ("/workoutSegments/0/segmentOrder", serde_json::json!(2)),
     ] {
         let mut actual = strength_readback();
         *actual.pointer_mut(pointer).unwrap() = value;
@@ -189,6 +192,13 @@ fn strength_readback_rejects_changed_structure_notes_or_identity() {
         .unwrap()
         .push(copy);
     assert!(!workout.matches(&two_steps).unwrap());
+    let mut two_segments = strength_readback();
+    let segment = two_segments["workoutSegments"][0].clone();
+    two_segments["workoutSegments"]
+        .as_array_mut()
+        .unwrap()
+        .push(segment);
+    assert!(!workout.matches(&two_segments).unwrap());
 }
 
 #[test]
@@ -196,6 +206,8 @@ fn strength_limits_reject_instead_of_truncating() {
     let notes_at_limit = "n".repeat(512);
     let mut ok = strength();
     ok.notes = notes_at_limit;
+    ok.name = "n".repeat(255);
+    assert!(ok.payload().is_ok());
     ok.name = "é".repeat(127);
     ok.description = "d".repeat(4096);
     assert!(ok.payload().is_ok());
