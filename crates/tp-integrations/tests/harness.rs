@@ -20,6 +20,8 @@ const FIXTURES: &str = concat!(
     "/../../testdata/providers/harness"
 );
 const ACCESS_TOKEN_LIFETIME_S: u64 = 600;
+const REDIRECT_STATUS: u16 = 302;
+const OVERSIZED_BODY_BYTES: usize = 5 * 1024 * 1024;
 
 #[derive(Clone, Debug)]
 struct Request {
@@ -60,8 +62,14 @@ impl Stub {
                     };
                     recorded.lock().unwrap().push(request.clone());
                     let (status, body) = handler(&request);
+                    // A redirect handler returns the Location target as its body.
+                    let (location, body) = if status == REDIRECT_STATUS {
+                        (format!("Location: {body}\r\n"), String::new())
+                    } else {
+                        (String::new(), body)
+                    };
                     let response = format!(
-                        "HTTP/1.1 {status} X\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                        "HTTP/1.1 {status} X\r\n{location}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
                         body.len()
                     );
                     let _ = stream.write_all(response.as_bytes()).await;
@@ -538,4 +546,40 @@ fn persisted_tokens_keep_their_json_contract() {
     let tokens: Tokens = serde_json::from_value(saved.clone()).unwrap();
     assert_eq!(stored(&tokens), saved);
     assert!(tokens.needs_refresh());
+}
+
+#[tokio::test]
+async fn redirects_are_not_followed_and_oversized_bodies_are_refused() {
+    let elsewhere = Stub::start(|_, _| (200, fixture("scheduled-workouts-empty.json", ""))).await;
+    let target = format!("{}/api/v1/scheduled-workouts", elsewhere.origin);
+    let oversized = format!(
+        "{{\"items\": [], \"next_cursor\": null, \"padding\": \"{}\"}}",
+        "x".repeat(OVERSIZED_BODY_BYTES)
+    );
+    for (status, body) in [(REDIRECT_STATUS, String::new()), (200, oversized)] {
+        let target = target.clone();
+        let stub = Stub::start(move |request, origin| match request.path.as_str() {
+            "/api/v1/scheduled-workouts" if status == REDIRECT_STATUS => {
+                (REDIRECT_STATUS, target.clone())
+            }
+            "/api/v1/scheduled-workouts" => (200, body.clone()),
+            _ => harness(request, origin),
+        })
+        .await;
+        let signed_in = sign_in(&stub).await;
+        let client = HarnessClient::new(&stub.origin).unwrap();
+        let expected = if status == REDIRECT_STATUS {
+            HarnessError::Protocol
+        } else {
+            HarnessError::ResponseTooLarge
+        };
+        assert_eq!(
+            client
+                .list_scheduled_workouts(&signed_in.tokens, "2030-01-01", "2030-01-04", "UTC")
+                .await
+                .err(),
+            Some(expected)
+        );
+    }
+    assert!(elsewhere.requests("/api/v1/scheduled-workouts").is_empty());
 }
