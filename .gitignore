@@ -4,7 +4,8 @@ dist/
 /voice-models/
 *.log
 .DS_Store
-.claude/
+.claude/*
+!.claude/skills/
 
 # Certificates / signing material — never commit
 *.cer
