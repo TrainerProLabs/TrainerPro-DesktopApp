@@ -139,7 +139,8 @@ Displayed power is averaged over three seconds; recording retains unsmoothed
 measurements. The graph uses journal samples for ridden power. Prescribed and
 ridden cadence share a right-side rpm scale; both scale and trace are hidden when
 no cadence is prescribed.
-The cursor reaches the active interval's top. Open intervals are hatched, labelled
+The ride's position is a caret above the graph with a faint full-height line
+through the plot; neither covers the traces. Open intervals are hatched, labelled
 “open,” and may prescribe cadence.
 
 Trainer-control loss pauses the ride. Recovery restores control and the current

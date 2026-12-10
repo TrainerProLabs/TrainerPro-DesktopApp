@@ -734,12 +734,16 @@ button.big {
   padding: 16px 24px;
   gap: 8px;
 }
+/* The frame sits on the plot, not the whole graph: the position caret rides
+   in a band above it and may overhang the ends at 0:00 and at the finish. */
 .player-graph {
   position: relative;
   height: 30vh;
   min-height: 140px;
+}
+.player-graph .graph-plot {
   background: #0a0d12;
-  border: 1px solid var(--border);
+  border: var(--graph-plot-border-px) solid var(--border);
   border-radius: 12px;
   overflow: hidden;
 }
@@ -1303,6 +1307,40 @@ button.big {
   position: relative;
   width: 100%;
   height: 100%;
+}
+/* Ride-position caret above the plot (Player). Its tip marks the elapsed
+   time; WorkoutGraph draws the matching hairline inside the plot. */
+.graph-progress {
+  --now-caret-width-px: 22px;
+  --now-caret-height-px: 13px;
+  --now-caret-gap-px: 3px;
+  --graph-plot-border-px: 1px;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+}
+.graph-now-band {
+  position: relative;
+  flex: none;
+  height: calc(var(--now-caret-height-px) + var(--now-caret-gap-px));
+  /* Matches the plot's border so the caret's 0–100% spans the SVG. */
+  margin: 0 var(--graph-plot-border-px);
+}
+.graph-now-caret {
+  position: absolute;
+  top: 0;
+  width: 0;
+  height: 0;
+  border-left: calc(var(--now-caret-width-px) / 2) solid transparent;
+  border-right: calc(var(--now-caret-width-px) / 2) solid transparent;
+  border-top: var(--now-caret-height-px) solid #e6edf3;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.graph-plot {
+  flex: 1;
+  min-height: 0;
 }
 .graph-scale-label {
   position: absolute;

@@ -5,8 +5,9 @@
 // interval's cadence target draws as a dashed marker on an rpm scale at the
 // right edge. The Player also passes the ridden `trace` (power as a line on
 // the watt scale, cadence as a line on the rpm scale) and an `onGoTo`
-// handler, which turns right-click on a bar into a "Go to" menu. The
-// progress cursor rises only to the top of the interval it is in.
+// handler, which turns right-click on a bar into a "Go to" menu. With
+// `progressS`, the ride's position is a caret in a band above the plot plus
+// a faint full-height hairline, so the marker never sits on the data.
 //
 // Layer order, bottom to top: polygons, cadence markers, hit rects, progress
 // shading, traces, selection outline, HTML labels, tooltip, menu. Everything
@@ -69,6 +70,12 @@ const TRACE_OLD_PASS_OPACITY = 0.35;
 const CADENCE_TRACE_COLOR = "#fff3a3";
 const CADENCE_TRACE_OPACITY = 0.85;
 const CADENCE_TRACE_OLD_PASS_OPACITY = 0.3;
+/** The ride-position marker: a caret above the plot (sized in CSS, as
+    `.graph-now-caret`) and a hairline through it. */
+const NOW_MARKER_COLOR = "#e6edf3";
+const NOW_HAIRLINE_OPACITY = 0.55;
+const NOW_HAIRLINE_WIDTH_PX = 1;
+
 /** Menu box estimate, for flipping it away from the graph's edges. */
 const MENU_WIDTH_PX = 190;
 const MENU_HEIGHT_PX = 44;
@@ -307,24 +314,6 @@ export default function WorkoutGraph({
           : CADENCE_TRACE_OLD_PASS_OPACITY,
     })),
   );
-  // The cursor's top: the plan's height where the ride is right now, so the
-  // line reads as "here, on this block" instead of a full-height divider.
-  // The interval being ridden is the first guess; a cursor parked on a
-  // boundary belongs to the block it is about to enter.
-  const cursorTop = (t: number): number => {
-    const within = (p: { t0: number; t1: number }) => t >= p.t0 && t <= p.t1;
-    const index =
-      activeIndex !== null && activeIndex < polys.length && within(polys[activeIndex])
-        ? activeIndex
-        : polys.findIndex(within);
-    if (index < 0) return 0;
-    const p = polys[index];
-    if (p.open) return openTop;
-    const [, p0] = graph[index * 2];
-    const [, p1] = graph[index * 2 + 1];
-    const span = Math.max(p.t1 - p.t0, 1);
-    return y(p0 + ((p1 - p0) * (t - p.t0)) / span);
-  };
   const ridden =
     hovered && hover !== null ? riddenSummary(passes, polys[hover].t0, polys[hover].t1) : null;
 
@@ -464,12 +453,15 @@ export default function WorkoutGraph({
             pointerEvents="none"
           />
           <line
+            className="graph-now-hairline"
             x1={x(progressS)}
             x2={x(progressS)}
-            y1={cursorTop(progressS)}
+            y1={0}
             y2={height}
-            stroke="#e6edf3"
-            strokeWidth={2}
+            stroke={NOW_MARKER_COLOR}
+            strokeOpacity={NOW_HAIRLINE_OPACITY}
+            strokeWidth={NOW_HAIRLINE_WIDTH_PX}
+            vectorEffect="non-scaling-stroke"
             pointerEvents="none"
           />
         </>
@@ -561,24 +553,22 @@ export default function WorkoutGraph({
     </span>
   ));
 
-  if (!interactive) {
-    return scaleLabels.length === 0 ? (
-      svg
-    ) : (
-      <div className="graph-wrap">
-        {svg}
-        {scaleLabels}
-      </div>
-    );
-  }
-
   const menuLabel = (m: MenuState) => {
     const name = segments![m.index].label || `Interval ${m.index + 1}`;
     const restart = m.index === activeIndex && (progressS ?? 0) > 0;
     return `${restart ? "Restart" : "Go to"} ${name}`;
   };
 
-  return (
+  const plot = !interactive ? (
+    scaleLabels.length === 0 ? (
+      svg
+    ) : (
+      <div className="graph-wrap">
+        {svg}
+        {scaleLabels}
+      </div>
+    )
+  ) : (
     <div
       ref={wrapRef}
       className="graph-wrap"
@@ -637,6 +627,18 @@ export default function WorkoutGraph({
           </button>
         </div>
       )}
+    </div>
+  );
+
+  if (progressS === undefined) return plot;
+  // The caret lives in HTML above the plot: inside the stretched SVG it would
+  // distort, and outside the plot it never covers the traces or the blocks.
+  return (
+    <div className="graph-progress">
+      <div className="graph-now-band" aria-hidden="true">
+        <span className="graph-now-caret" style={{ left: `${(x(progressS) / W) * 100}%` }} />
+      </div>
+      <div className="graph-plot">{plot}</div>
     </div>
   );
 }
