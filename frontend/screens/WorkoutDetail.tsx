@@ -5,58 +5,7 @@
 import { AppError, WorkoutSegmentRow, fmtDuration, ipc } from "../ipc";
 import { WorkoutDetailView, useStore } from "../state";
 import WorkoutGraph, { segmentText, zoneColor } from "../components/WorkoutGraph";
-
-// ---------------------------------------------------------------------------
-// Interval tree: pair-repeats (on/off) and single-step repeats become groups.
-// ---------------------------------------------------------------------------
-
-type Node =
-  | { type: "single"; seg: WorkoutSegmentRow }
-  | { type: "repeat"; reps: number; children: WorkoutSegmentRow[] };
-
-function repKey(s: WorkoutSegmentRow): string {
-  const { note, ...rest } = s;
-  void note;
-  return JSON.stringify(rest);
-}
-
-function buildTree(segments: WorkoutSegmentRow[]): Node[] {
-  const nodes: Node[] = [];
-  let i = 0;
-  while (i < segments.length) {
-    const a = repKey(segments[i]);
-    // Run of identical single steps.
-    if (i + 1 < segments.length && repKey(segments[i + 1]) === a) {
-      let k = 1;
-      while (i + k < segments.length && repKey(segments[i + k]) === a) k += 1;
-      nodes.push({ type: "repeat", reps: k, children: [segments[i]] });
-      i += k;
-      continue;
-    }
-    // Repeated (on, off) pairs.
-    if (i + 1 < segments.length) {
-      const b = repKey(segments[i + 1]);
-      let reps = 1;
-      let j = i + 2;
-      while (
-        j + 1 < segments.length &&
-        repKey(segments[j]) === a &&
-        repKey(segments[j + 1]) === b
-      ) {
-        reps += 1;
-        j += 2;
-      }
-      if (reps >= 2) {
-        nodes.push({ type: "repeat", reps, children: [segments[i], segments[i + 1]] });
-        i = j;
-        continue;
-      }
-    }
-    nodes.push({ type: "single", seg: segments[i] });
-    i += 1;
-  }
-  return nodes;
-}
+import { buildIntervalTree } from "../intervalTree";
 
 // ---------------------------------------------------------------------------
 // Zone distribution (time in Z1..Z7; ramps sliced for attribution).
@@ -206,7 +155,7 @@ export default function WorkoutDetail() {
     zs.reduce((a, b) => a + b, 0),
     1,
   );
-  const tree = buildTree(d.segments);
+  const tree = buildIntervalTree(d.segments);
   const badge =
     d.source === "planner" || d.origin === "planner"
       ? "planner"
