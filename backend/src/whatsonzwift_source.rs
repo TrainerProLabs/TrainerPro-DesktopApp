@@ -317,6 +317,7 @@ pub fn parse_collection_page(html: &str) -> Vec<(String, ExecutableWorkout)> {
         }
         if ok && !segments.is_empty() {
             let w = ExecutableWorkout {
+                repeat_blocks: Vec::new(),
                 name: title,
                 description: String::new(),
                 segments,

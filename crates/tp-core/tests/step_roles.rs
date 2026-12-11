@@ -19,6 +19,7 @@ fn ramp(from_pct: f64, to_pct: f64) -> WorkoutSegment {
 
 fn workout(segments: Vec<WorkoutSegment>) -> ExecutableWorkout {
     ExecutableWorkout {
+        repeat_blocks: Vec::new(),
         name: "roles".into(),
         description: String::new(),
         segments,

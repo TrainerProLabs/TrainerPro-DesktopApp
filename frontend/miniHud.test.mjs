@@ -53,6 +53,7 @@ function input(overrides = {}) {
     error: null,
     showIntervalElapsed: false,
     nextSegment: { kind: "steady", label: "Recovery", note: null, duration_s: 300, start_pct: 56, end_pct: 56, cadence_rpm: null },
+    segmentRepeat: null,
     doneHoldRemainingS: null,
     ...overrides,
   };
@@ -229,6 +230,27 @@ test("the next preview: open, last interval, no FTP, not while paused", () => {
   assert.equal(hudView(input({ player: ending, nextSegment: null })).strip.next, null, "last interval");
   assert.equal(hudView(input({ player: ending, ftpW: null })).strip.next, null, "no FTP to scale by");
   assert.equal(hudView(input({ player: player({ seg_remaining_s: 3, phase: "paused" }) })).strip.next, null);
+});
+
+test("inside a repeat the strip shows the rep count; outside it shows none", () => {
+  const rep3of9 = { block_index: 0, rep_number: 3, rep_count: 9 };
+  assert.deepEqual(hudView(input({ segmentRepeat: rep3of9 })).strip.rep, { number: 3, count: 9 });
+  assert.equal(hudView(input()).strip.rep, null);
+  assert.deepEqual(
+    hudView(input({ segmentRepeat: rep3of9, player: player({ phase: "paused" }) })).strip.rep,
+    { number: 3, count: 9 },
+    "paused riders still see where they are",
+  );
+});
+
+test("in the last five seconds the next target replaces the rep count", () => {
+  const rep = { block_index: 0, rep_number: 9, rep_count: 9 };
+  const atSix = hudView(input({ segmentRepeat: rep, player: player({ seg_remaining_s: 6 }) })).strip;
+  assert.deepEqual([atSix.next, atSix.rep], [null, { number: 9, count: 9 }]);
+  const atFive = hudView(input({ segmentRepeat: rep, player: player({ seg_remaining_s: 5 }) })).strip;
+  assert.deepEqual([atFive.next, atFive.rep], ["next 140 W", null]);
+  const last = hudView(input({ segmentRepeat: rep, nextSegment: null, player: player({ seg_remaining_s: 3 }) })).strip;
+  assert.deepEqual([last.next, last.rep], [null, { number: 9, count: 9 }], "nothing next: the rep stays");
 });
 
 test("before the start the strip waits for a target instead of saying open", () => {

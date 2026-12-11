@@ -4,20 +4,26 @@ use super::{
     invalid, CyclingCadenceTarget, CyclingPowerTarget, CyclingStep, WorkoutCue, WorkoutFormat,
     WorkoutPrescription, WorkoutSpec, WorkoutSpecError, WORKOUT_SPEC_VERSION,
 };
-use crate::model::{ExecutableWorkout, PowerTarget, TextEvent, WorkoutSegment};
+use crate::consts::WORKOUT_REPEAT_COUNT_MAX;
+use crate::model::{ExecutableWorkout, PowerTarget, RepeatBlock, TextEvent, WorkoutSegment};
 
 impl WorkoutSpec {
     /// Normalize the current flat cycling execution model into WorkoutSpec.
     ///
-    /// This preserves executable meaning but cannot recover authoring
-    /// structure, such as repeats or target ranges, that was already flattened
-    /// by a boundary parser.
+    /// This preserves executable meaning. A repeat the parser recorded in
+    /// `repeat_blocks` becomes a `repeat` when every repetition has the same
+    /// steps and cues; other authoring structure, such as target ranges, that
+    /// was already flattened cannot be recovered.
     pub fn from_executable(workout: ExecutableWorkout) -> Result<Self, WorkoutSpecError> {
+        if !workout.repeat_blocks_are_valid() {
+            return invalid("repeat_blocks", "must lie within the segments and nest");
+        }
         let ExecutableWorkout {
             name,
             description,
             segments,
             mut text_events,
+            repeat_blocks,
         } = workout;
         text_events.sort_by_key(|event| event.offset_s);
 
@@ -93,6 +99,7 @@ impl WorkoutSpec {
             );
         }
 
+        let steps = fold_repeats(steps, &repeat_blocks, 0);
         let definition = Self {
             format: WorkoutFormat::WorkoutSpec,
             version: WORKOUT_SPEC_VERSION,
@@ -110,13 +117,20 @@ impl WorkoutSpec {
 
         let mut segments = Vec::new();
         let mut text_events = Vec::new();
+        let mut repeat_blocks = Vec::new();
         let mut offset_seconds = 0u32;
         let WorkoutPrescription::Cycling { steps } = &self.prescription else {
             return Err(WorkoutSpecError::UnsupportedExecutionSport {
                 sport: "running".into(),
             });
         };
-        compile_steps(steps, &mut offset_seconds, &mut segments, &mut text_events);
+        compile_steps(
+            steps,
+            &mut offset_seconds,
+            &mut segments,
+            &mut text_events,
+            &mut repeat_blocks,
+        );
         text_events.sort_by_key(|cue| cue.offset_s);
 
         Ok(ExecutableWorkout {
@@ -124,6 +138,7 @@ impl WorkoutSpec {
             description: self.description.clone(),
             segments,
             text_events,
+            repeat_blocks,
         })
     }
 }
@@ -137,11 +152,57 @@ fn definition_power(target: PowerTarget) -> CyclingPowerTarget {
     }
 }
 
+/// Rebuild `repeat` steps from the blocks whose repetitions are identical.
+/// `steps` holds one step per segment, starting at segment `first_segment`.
+fn fold_repeats(
+    steps: Vec<CyclingStep>,
+    blocks: &[RepeatBlock],
+    first_segment: usize,
+) -> Vec<CyclingStep> {
+    let end_segment = first_segment + steps.len();
+    let mut out = Vec::with_capacity(steps.len());
+    let mut steps = steps.into_iter();
+    let mut segment = first_segment;
+    while segment < end_segment {
+        // The outermost block starting here that fits in this range.
+        let block = blocks
+            .iter()
+            .filter(|b| b.first_segment_index == segment && b.end_segment_index() <= end_segment)
+            .max_by_key(|b| b.end_segment_index());
+        let Some(block) = block.filter(|b| (2..=WORKOUT_REPEAT_COUNT_MAX).contains(&b.rep_count))
+        else {
+            out.extend(steps.next());
+            segment += 1;
+            continue;
+        };
+        let block_steps: Vec<CyclingStep> = steps
+            .by_ref()
+            .take(block.end_segment_index() - segment)
+            .collect();
+        let first_rep = &block_steps[..block.segments_per_rep];
+        let identical = block_steps
+            .chunks(block.segments_per_rep)
+            .all(|rep| rep == first_rep);
+        if identical {
+            let inner = fold_repeats(first_rep.to_vec(), blocks, segment);
+            out.push(CyclingStep::Repeat {
+                count: block.rep_count,
+                steps: inner,
+            });
+        } else {
+            out.extend(block_steps);
+        }
+        segment = block.end_segment_index();
+    }
+    out
+}
+
 fn compile_steps(
     steps: &[CyclingStep],
     offset_seconds: &mut u32,
     segments: &mut Vec<WorkoutSegment>,
     text_events: &mut Vec<TextEvent>,
+    repeat_blocks: &mut Vec<RepeatBlock>,
 ) {
     for step in steps {
         match step {
@@ -188,9 +249,19 @@ fn compile_steps(
                 *offset_seconds += duration_seconds;
             }
             CyclingStep::Repeat { count, steps } => {
+                let first_segment_index = segments.len();
+                // Reserve the slot so this block precedes the blocks it contains.
+                let block_slot = repeat_blocks.len();
+                repeat_blocks.push(RepeatBlock {
+                    first_segment_index,
+                    segments_per_rep: 0,
+                    rep_count: *count,
+                });
                 for _ in 0..*count {
-                    compile_steps(steps, offset_seconds, segments, text_events);
+                    compile_steps(steps, offset_seconds, segments, text_events, repeat_blocks);
                 }
+                let segments_per_rep = (segments.len() - first_segment_index) / *count as usize;
+                repeat_blocks[block_slot].segments_per_rep = segments_per_rep;
             }
         }
     }

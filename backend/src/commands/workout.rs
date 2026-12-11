@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use serde::Serialize;
 use tauri::State;
 use tp_core::build::WorkoutDraft;
-use tp_core::model::{ExecutableWorkout, PowerTarget, WorkoutSegment};
+use tp_core::model::{ExecutableWorkout, PowerTarget, SegmentRepeat, WorkoutSegment};
 use tp_core::parse::{parse_ergmrc, parse_zwo, Parsed};
 use tp_core::workout_spec::WorkoutSpec;
 
@@ -317,6 +317,10 @@ pub struct WorkoutSegmentRow {
     pub start_pct: f64,
     pub end_pct: f64,
     pub cadence_rpm: Option<u16>,
+    /// Position in the innermost repeat holding this segment. Cached rows
+    /// saved before repeats were tracked read as `None`.
+    #[serde(default)]
+    pub repeat: Option<SegmentRepeat>,
 }
 
 pub fn segment_rows(w: &ExecutableWorkout, ftp: u16) -> Vec<WorkoutSegmentRow> {
@@ -324,8 +328,9 @@ pub fn segment_rows(w: &ExecutableWorkout, ftp: u16) -> Vec<WorkoutSegmentRow> {
     let roles = w.step_roles(ftp);
     let mut start_t = 0u32;
     let mut rows: Vec<WorkoutSegmentRow> = Vec::with_capacity(w.segments.len());
-    for (s, role) in w.segments.iter().zip(roles) {
+    for (index, (s, role)) in w.segments.iter().zip(roles).enumerate() {
         let label = role.label().to_string();
+        let repeat = w.segment_repeat(index);
         let dur = s.duration_s();
         let end_t = start_t + dur;
         let note = {
@@ -356,6 +361,7 @@ pub fn segment_rows(w: &ExecutableWorkout, ftp: u16) -> Vec<WorkoutSegmentRow> {
                     start_pct: p,
                     end_pct: p,
                     cadence_rpm: *cadence_rpm,
+                    repeat,
                 }
             }
             WorkoutSegment::Ramp {
@@ -373,6 +379,7 @@ pub fn segment_rows(w: &ExecutableWorkout, ftp: u16) -> Vec<WorkoutSegmentRow> {
                     start_pct: a,
                     end_pct: b,
                     cadence_rpm: *cadence_rpm,
+                    repeat,
                 }
             }
             WorkoutSegment::FreeRide {
@@ -386,6 +393,7 @@ pub fn segment_rows(w: &ExecutableWorkout, ftp: u16) -> Vec<WorkoutSegmentRow> {
                 start_pct: 0.0,
                 end_pct: 0.0,
                 cadence_rpm: *cadence_rpm,
+                repeat,
             },
         };
         rows.push(row);
@@ -448,5 +456,50 @@ mod tests {
         definition.validate().unwrap();
         let error = summary_from_definition("run".into(), None, &definition, 250).unwrap_err();
         assert_eq!(error.code, "unsupported_workout_sport");
+    }
+
+    #[test]
+    fn segment_rows_place_each_segment_in_its_repeat() {
+        let (definition, _) =
+            normalize_content(include_str!("../../../samples/sweetspot_3x10.zwo"), "zwo").unwrap();
+        let rows = segment_rows(&definition.compile().unwrap(), 250);
+        let reps: Vec<Option<(u32, u32)>> = rows
+            .iter()
+            .map(|row| row.repeat.map(|r| (r.rep_number, r.rep_count)))
+            .collect();
+        assert_eq!(
+            reps,
+            vec![
+                None,
+                Some((1, 3)),
+                Some((1, 3)),
+                Some((2, 3)),
+                Some((2, 3)),
+                Some((3, 3)),
+                Some((3, 3)),
+                None,
+            ]
+        );
+        let json = serde_json::to_value(&rows[1]).unwrap();
+        assert_eq!(
+            json["repeat"],
+            serde_json::json!({ "block_index": 0, "rep_number": 1, "rep_count": 3 })
+        );
+        assert!(serde_json::to_value(&rows[0]).unwrap()["repeat"].is_null());
+    }
+
+    #[test]
+    fn cached_rows_without_repeat_still_load() {
+        let row: WorkoutSegmentRow = serde_json::from_value(serde_json::json!({
+            "kind": "steady",
+            "label": "Interval",
+            "note": null,
+            "duration_s": 90,
+            "start_pct": 120.0,
+            "end_pct": 120.0,
+            "cadence_rpm": null
+        }))
+        .unwrap();
+        assert!(row.repeat.is_none());
     }
 }

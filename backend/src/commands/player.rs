@@ -230,6 +230,7 @@ mod tests {
         let conn = crate::database::open(Path::new(":memory:")).unwrap();
         let definition_id = "provider-workout";
         let old = WorkoutSpec::from_executable(ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "Original".into(),
             description: String::new(),
             segments: vec![WorkoutSegment::Steady {
@@ -241,6 +242,7 @@ mod tests {
         })
         .unwrap();
         let updated = WorkoutSpec::from_executable(ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "Updated".into(),
             description: String::new(),
             segments: vec![WorkoutSegment::Steady {

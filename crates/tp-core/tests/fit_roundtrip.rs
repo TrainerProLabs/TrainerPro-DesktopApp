@@ -198,6 +198,7 @@ fn export_groups_by_absolute_fit_second_including_fractional_start_and_pause_bou
 #[test]
 fn watt_and_open_targets_round_trip_without_linking_a_partial_lap() {
     let workout = ExecutableWorkout {
+        repeat_blocks: Vec::new(),
         name: "Watts and free ride".into(),
         description: String::new(),
         segments: vec![

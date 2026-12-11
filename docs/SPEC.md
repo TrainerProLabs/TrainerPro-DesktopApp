@@ -44,7 +44,10 @@ Edit is unavailable, with the reason shown, for connected-library entries and
 for workouts holding content Build cannot represent: free ride, watt or range
 targets, cadence ranges, step cues, or a repeat inside a repeat.
 Importing ZWO, ERG, or MRC converts to WorkoutSpec and reports warnings without
-managing or deleting the original file.
+managing or deleting the original file. A ZWO `IntervalsT` with two or more
+reps becomes a WorkoutSpec repeat unless a text event falls in only some of its
+reps; then, and for workouts imported before repeats were kept, its steps stay
+flat.
 
 Opt-in WorkoutPlanner and What's on Zwift libraries have separate tabs and
 normalize workouts to WorkoutSpec. Repeated launches reuse an active catalog entry
@@ -111,10 +114,12 @@ A glyph before the watts says push, ease, or hold against the target (within
 5 %), and the rpm cell does the same for a cadence target. A target line under
 the cells always shows the interval's target watts, which include intensity,
 and its cadence target when it has one; an open interval reads `open` and ERG
-off turns the line amber. In the interval's last five seconds, when the clock
-turns amber, the line also previews the next interval's starting watts at the
-current intensity, or `next open`; for absolute-watt (ERG-file) workouts the
-preview still applies intensity, which the trainer does not. ERG off and an open interval are named in
+off turns the line amber. Inside a repeat block the line's right side shows
+the rep, `REP 3 / 9`, counting the innermost repeat when blocks nest. In the
+interval's last five seconds, when the clock turns amber, the next interval's
+starting watts at the current intensity, or `next open`, replace the rep
+there; for absolute-watt (ERG-file) workouts the preview still applies
+intensity, which the trainer does not. ERG off and an open interval are named in
 the watts label; intensity shows in the control bar. It parks in the screen's top-right corner and can be dragged. The HUD
 is a mode, not a second app: closing either window closes or restores the
 other, the Dock icon always brings the full window back, and a paired
@@ -238,7 +243,15 @@ shows averages so far; upcoming rows show targets only. Ramps read
 `start→end`, open intervals `open`, skipped attempts carry a Skipped tag and
 ridden-of-planned time, re-ridden intervals an ordinal (`2nd`), missing
 readings `–`, and a current target moved by intensity names the percentage.
-Watts take the zone colour. The list keeps the current row in view unless the
+Watts take the zone colour. A repeat block gets a title naming one rep's steps
+(`9 × Interval + Recovery`), its progress (`rep 3 of 9`, `done`, or `9 reps`)
+and one bar per rep. Only the rep being ridden lists its rows; the reps before
+it fold into one row with the duration-weighted average watts of the block's
+hardest step, and the reps after it into one row with their planned time.
+A block the rider is not in folds whole. Clicking a fold lists its rows until
+clicked again, for the rest of the ride; a Go To into a folded rep makes it
+the rep being ridden. A block holding a nested repeat lists its own rows,
+while the inner blocks fold. The list keeps the current row in view unless the
 rider scrolls away. With voice on, the talk bar sits under the table and shows
 listening, what was heard and what it did, or why nothing matched; with voice
 off it is absent. A midpoint handle collapses the panel; the choice persists

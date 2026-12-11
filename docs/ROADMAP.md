@@ -59,6 +59,10 @@ These are follow-ups, not additional release gates.
   anyway: a fixed 200 W step at 105 % is previewed as 210 W. The trainer's
   target and the HUD's target line are unaffected.
 
+- Show which rep of a repeat block the rider is on, in the mini HUD and the
+  lap table, and keep ZWO `IntervalsT` as a repeat on import.
+  Plan: [Repeat progress](roadmap-plans/repeat-progress.md).
+
 ## Later — routes from outdoor rides
 
 - Reconstruct terrain from an outdoor ride and advance along it using current

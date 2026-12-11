@@ -21,7 +21,8 @@ HUD to the summary. The view rules themselves belong to
   [`connect-simulated-devices`](connect-simulated-devices.md) scenario can
   establish the connection.
 - `samples/sweetspot_3x10.zwo` is imported into the QA library as
-  **Sweet Spot 3x10**.
+  **Sweet Spot 3x10**. A copy imported before repeat blocks were kept has no
+  rep count; delete it and import the file again.
 - Sound is on in the Player and the system output is audible.
 
 ## Steps
@@ -44,14 +45,16 @@ HUD to the summary. The view rules themselves belong to
    target line still visible, and the caption to disappear with the window
    back to 100 px. Clicking the watts or rpm cell does nothing.
 5. Hover the HUD and select skip. Expect the target line to read the
-   interval's watts and **90 rpm**, without either cell replacing its reading.
+   interval's watts and **90 rpm**, with **REP 1 / 3** on its right, without
+   either cell replacing its reading.
 6. Raise the intensity by 1 % from the bar. Expect the target line's watts to
    rise to match the trainer's new target.
 7. Turn ERG off from the bar. Expect the target line to stay and turn amber;
    turn ERG back on.
 8. Watch the last five seconds of the interval. Expect the clock to turn
-   amber and **next** with the following interval's watts to appear on the
-   right of the target line, and to leave once the new interval starts.
+   amber and **next** with the following interval's watts to replace the rep
+   count on the right of the target line, and the rep count to return once
+   the new interval starts.
 9. Select skip until the cool-down is the current interval, then skip once
    more to complete the workout. Expect the end chime once, the HUD green with
    ride totals and **Workout complete · summary in N s** counting down, and

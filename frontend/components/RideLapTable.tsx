@@ -1,6 +1,6 @@
 import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import type { WorkoutSegmentRow } from "../ipc";
-import { type LapRow, lapTableRows } from "../lapTable";
+import { type LapBlockHeader, type LapFold, type LapRow, lapTableEntries } from "../lapTable";
 import { useStore } from "../state";
 import VoiceComposer from "./VoiceComposer";
 
@@ -64,6 +64,45 @@ function LapTableRow({ row, rowRef }: { row: LapRow; rowRef?: Ref<HTMLDivElement
   );
 }
 
+function LapBlockTitle({ block }: { block: LapBlockHeader }) {
+  return (
+    <div role="row" className="lap-block">
+      <span role="cell" className="lap-block-text">
+        <span className="lap-block-name">{block.name}</span>
+        <span className="lap-block-progress">{block.progress}</span>
+      </span>
+      <span className="lap-block-bars" aria-hidden="true">
+        {block.reps.map((state, i) => (
+          <span key={i} className={`lap-block-bar lap-block-bar-${state}`} />
+        ))}
+      </span>
+    </div>
+  );
+}
+
+function LapFoldRow({ fold, onToggle }: { fold: LapFold; onToggle: () => void }) {
+  return (
+    <div role="row" className={`lap-fold lap-fold-${fold.state}`}>
+      <span role="cell" className="lap-fold-cell">
+        <button
+          type="button"
+          className="lap-fold-button"
+          onClick={onToggle}
+          aria-expanded={fold.expanded}
+        >
+          <span className="lap-fold-label">
+            <span className={`lap-fold-chevron${fold.expanded ? " expanded" : ""}`} aria-hidden="true">
+              ›
+            </span>
+            {fold.label}
+          </span>
+          {fold.detail && <span className="lap-fold-detail">{fold.detail}</span>}
+        </button>
+      </span>
+    </div>
+  );
+}
+
 export default function RideLapTable({
   segments,
   ftpW,
@@ -80,9 +119,22 @@ export default function RideLapTable({
   const followRef = useRef(true);
   const [showCurrent, setShowCurrent] = useState(false);
 
-  const rows = useMemo(
-    () => lapTableRows({ segments, results, player, ftpW }),
-    [segments, results, player, ftpW],
+  // Which folds the rider opened; a new ride starts with all of them closed.
+  const sessionId = player?.workout_session_id ?? null;
+  const [expanded, setExpanded] = useState<{ sessionId: string | null; keys: ReadonlySet<string> }>(
+    { sessionId, keys: new Set() },
+  );
+  const expandedKeys = expanded.sessionId === sessionId ? expanded.keys : new Set<string>();
+  const toggleFold = (key: string) => {
+    const keys = new Set(expandedKeys);
+    if (keys.has(key)) keys.delete(key);
+    else keys.add(key);
+    setExpanded({ sessionId, keys });
+  };
+
+  const entries = useMemo(
+    () => lapTableEntries({ segments, results, player, ftpW }, expandedKeys),
+    [segments, results, player, ftpW, expandedKeys],
   );
 
   const toggleCollapsed = () => {
@@ -154,13 +206,19 @@ export default function RideLapTable({
         </div>
         <div className="lap-body-wrap">
           <div ref={bodyRef} className="lap-body" role="rowgroup" onScroll={onScroll}>
-            {rows.map((row) => (
-              <LapTableRow
-                key={row.key}
-                row={row}
-                rowRef={row.state === "current" ? currentRef : undefined}
-              />
-            ))}
+            {entries.map((entry) =>
+              entry.kind === "row" ? (
+                <LapTableRow
+                  key={entry.row.key}
+                  row={entry.row}
+                  rowRef={entry.row.state === "current" ? currentRef : undefined}
+                />
+              ) : entry.kind === "block" ? (
+                <LapBlockTitle key={entry.key} block={entry} />
+              ) : (
+                <LapFoldRow key={entry.key} fold={entry} onToggle={() => toggleFold(entry.key)} />
+              ),
+            )}
           </div>
           {showCurrent && (
             <button className="lap-current-jump" onClick={() => scrollToCurrent()}>

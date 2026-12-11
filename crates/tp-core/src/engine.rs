@@ -404,6 +404,7 @@ mod tests {
         text_events: Vec<TextEvent>,
     ) -> ExecutableWorkout {
         ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "t".into(),
             description: String::new(),
             segments,

@@ -237,6 +237,7 @@ export default function MiniHud() {
     ftpW,
     segmentDurationS: segment?.duration_s ?? null,
     nextSegment,
+    segmentRepeat: segment?.repeat ?? null,
     trainer: deviceStatus.trainer,
     hrm: deviceStatus.hrm,
     summary,
@@ -289,6 +290,13 @@ export default function MiniHud() {
           </span>
           {view.strip.next !== null && (
             <span className="hud-strip-next" data-tauri-drag-region>{view.strip.next}</span>
+          )}
+          {view.strip.rep !== null && (
+            <span className="hud-strip-rep" data-tauri-drag-region>
+              <span className="hud-strip-label" data-tauri-drag-region>Rep </span>
+              {view.strip.rep.number}
+              <span className="hud-strip-rep-count" data-tauri-drag-region> / {view.strip.rep.count}</span>
+            </span>
           )}
         </div>
       )}
