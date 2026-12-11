@@ -9,7 +9,7 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 use tauri_plugin_opener::OpenerExt;
 
-use tp_core::model::{ExecutableWorkout, PowerTarget, WorkoutSegment};
+use tp_core::model::{ExecutableWorkout, PowerTarget, RepeatBlock, WorkoutSegment};
 
 use crate::app_error::AppError;
 use crate::app_state::AppState;
@@ -242,6 +242,17 @@ fn parse_step(step: &str) -> Option<WorkoutSegment> {
 
 /// Parse one textbar line, expanding an optional "Nx " repeat prefix.
 pub fn parse_textbar(line: &str) -> Option<Vec<WorkoutSegment>> {
+    let (steps, reps) = parse_textbar_rep(line)?;
+    let mut out = Vec::with_capacity(steps.len() * reps as usize);
+    for _ in 0..reps {
+        out.extend(steps.iter().cloned());
+    }
+    Some(out)
+}
+
+/// One repetition of a textbar line's steps and its "Nx " repeat count (1
+/// without a prefix).
+fn parse_textbar_rep(line: &str) -> Option<(Vec<WorkoutSegment>, u32)> {
     let line = line.trim();
     let (reps, body) = match regex::Regex::new(r"^(\d+)x\s+(.*)$")
         .unwrap()
@@ -259,11 +270,7 @@ pub fn parse_textbar(line: &str) -> Option<Vec<WorkoutSegment>> {
     if steps.is_empty() {
         return None;
     }
-    let mut out = Vec::with_capacity(steps.len() * reps as usize);
-    for _ in 0..reps {
-        out.extend(steps.iter().cloned());
-    }
-    Some(out)
+    Some((steps, reps))
 }
 
 /// Parse source workout paths and structures from individual article cards.
@@ -305,19 +312,28 @@ pub fn parse_collection_page(html: &str) -> Vec<(String, ExecutableWorkout)> {
         }
         let workout_ref = source[1].to_owned();
         let mut segments: Vec<WorkoutSegment> = Vec::new();
+        let mut repeat_blocks: Vec<RepeatBlock> = Vec::new();
         let mut ok = true;
         for cap in bar.captures_iter(&section[heading.get(0).unwrap().end()..]) {
-            match parse_textbar(&strip_tags(&cap[1])) {
-                Some(mut segs) => segments.append(&mut segs),
-                None => {
-                    ok = false;
-                    break;
-                }
+            let Some((steps, reps)) = parse_textbar_rep(&strip_tags(&cap[1])) else {
+                ok = false;
+                break;
+            };
+            // An explicit "Nx" line is a repeat block.
+            if reps > 1 {
+                repeat_blocks.push(RepeatBlock {
+                    first_segment_index: segments.len(),
+                    segments_per_rep: steps.len(),
+                    rep_count: reps,
+                });
+            }
+            for _ in 0..reps {
+                segments.extend(steps.iter().cloned());
             }
         }
         if ok && !segments.is_empty() {
             let w = ExecutableWorkout {
-                repeat_blocks: Vec::new(),
+                repeat_blocks,
                 name: title,
                 description: String::new(),
                 segments,
@@ -637,6 +653,22 @@ mod tests {
         assert_eq!(out[0].1.name, "Over-Unders");
         assert_eq!(out[0].1.segments.len(), 1 + 6);
         assert_eq!(out[0].1.duration_s(), 300 + 3 * 180);
+        assert_eq!(
+            out[0].1.repeat_blocks,
+            vec![RepeatBlock {
+                first_segment_index: 1,
+                segments_per_rep: 2,
+                rep_count: 3
+            }],
+            "an Nx line is a repeat block"
+        );
+        let definition =
+            tp_core::workout_spec::WorkoutSpec::from_executable(out[0].1.clone()).unwrap();
+        assert_eq!(
+            definition.compile().unwrap().repeat_blocks,
+            out[0].1.repeat_blocks
+        );
+        assert!(out[1].1.repeat_blocks.is_empty());
         assert_eq!(out[1].1.name, "Another Bike");
     }
 

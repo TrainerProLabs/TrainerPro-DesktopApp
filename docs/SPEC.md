@@ -44,10 +44,10 @@ Edit is unavailable, with the reason shown, for connected-library entries and
 for workouts holding content Build cannot represent: free ride, watt or range
 targets, cadence ranges, step cues, or a repeat inside a repeat.
 Importing ZWO, ERG, or MRC converts to WorkoutSpec and reports warnings without
-managing or deleting the original file. A ZWO `IntervalsT` with two or more
-reps becomes a WorkoutSpec repeat unless a text event falls in only some of its
-reps; then, and for workouts imported before repeats were kept, its steps stay
-flat.
+managing or deleting the original file. A ZWO `IntervalsT`, or a What's on
+Zwift `Nx` line, with two or more reps becomes a WorkoutSpec repeat unless a
+text event falls in only some of its reps; then, and for workouts imported
+before repeats were kept, its steps stay flat.
 
 Opt-in WorkoutPlanner and What's on Zwift libraries have separate tabs and
 normalize workouts to WorkoutSpec. Repeated launches reuse an active catalog entry
