@@ -54,6 +54,11 @@ pub fn get(conn: &Connection, id: &str) -> rusqlite::Result<Option<ScheduledWork
     .optional()
 }
 
+/// A linked Activity fulfills its schedule only once it covers this share of the
+/// workout's active time. A ride ended early stays in Activities while its
+/// schedule stays in Next Up, so the rider can still ride it.
+pub const SCHEDULE_FULFILLED_MIN_COMPLETED_PCT: f64 = 80.0;
+
 /// The active, unfulfilled scheduled workouts that feed Next Up. Completion is
 /// represented by an Activity link instead of mirrored schedule state.
 pub fn list_for_next_up(
@@ -71,32 +76,36 @@ pub fn list_for_next_up(
          WHERE sw.removed_at_unix_ms IS NULL
            AND sw.scheduled_date_local >= ?1
            AND NOT EXISTS (
-             SELECT 1 FROM activities a WHERE a.scheduled_workout_id = sw.id
+             SELECT 1 FROM activities a
+             WHERE a.scheduled_workout_id = sw.id AND a.completed_pct >= ?2
            )
          ORDER BY sw.scheduled_date_local,
                   COALESCE(sw.scheduled_time_local, '00:00:00'), sw.id",
     )?;
-    let rows = stmt.query_map([oldest_date_local], |row| {
-        Ok(ScheduledWorkoutWithDefinitionRow {
-            schedule: ScheduledWorkoutRow {
-                id: row.get(0)?,
-                workout_definition_id: row.get(1)?,
-                scheduled_date_local: row.get(2)?,
-                scheduled_time_local: row.get(3)?,
-                scheduled_time_zone: row.get(4)?,
-                removed_at_unix_ms: row.get(5)?,
-                provider_connection_id: row.get(6)?,
-                external_event_id: row.get(7)?,
-                external_revision: row.get(8)?,
-                last_synced_at_unix_ms: row.get(9)?,
-            },
-            definition: WorkoutDefinitionRow {
-                id: row.get(10)?,
-                tpw_json: row.get(11)?,
-                origin: row.get(12)?,
-            },
-        })
-    })?;
+    let rows = stmt.query_map(
+        rusqlite::params![oldest_date_local, SCHEDULE_FULFILLED_MIN_COMPLETED_PCT],
+        |row| {
+            Ok(ScheduledWorkoutWithDefinitionRow {
+                schedule: ScheduledWorkoutRow {
+                    id: row.get(0)?,
+                    workout_definition_id: row.get(1)?,
+                    scheduled_date_local: row.get(2)?,
+                    scheduled_time_local: row.get(3)?,
+                    scheduled_time_zone: row.get(4)?,
+                    removed_at_unix_ms: row.get(5)?,
+                    provider_connection_id: row.get(6)?,
+                    external_event_id: row.get(7)?,
+                    external_revision: row.get(8)?,
+                    last_synced_at_unix_ms: row.get(9)?,
+                },
+                definition: WorkoutDefinitionRow {
+                    id: row.get(10)?,
+                    tpw_json: row.get(11)?,
+                    origin: row.get(12)?,
+                },
+            })
+        },
+    )?;
     rows.collect()
 }
 
@@ -408,6 +417,45 @@ mod tests {
         assert!(list_for_next_up(&conn, EARLIEST_TEST_DATE)
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn a_ride_ended_early_leaves_its_schedule_in_next_up() {
+        let conn = super::super::test_connection();
+        insert_definition(&conn, "definition");
+        insert_schedule(&conn, "scheduled", "definition", "2026-09-15");
+        let ride = |id: &str, session: &str, completed_pct: f64| {
+            conn.execute(
+                "INSERT INTO activities (
+                   id, scheduled_workout_id, workout_session_id, workout_name,
+                   started_at_unix_ms, elapsed_s, timer_s, ftp_used_w,
+                   final_intensity_multiplier, fit_path, journal_path, completed_pct)
+                 VALUES (?1, 'scheduled', ?2, 'Threshold', 30, 60, 60, 250,
+                         1.0, '/tmp/activity.fit', '/tmp/session.jsonl', ?3)",
+                rusqlite::params![id, session, completed_pct],
+            )
+            .unwrap();
+        };
+        let listed = || {
+            list_for_next_up(&conn, EARLIEST_TEST_DATE)
+                .unwrap()
+                .into_iter()
+                .map(|row| row.schedule.id)
+                .collect::<Vec<_>>()
+        };
+
+        ride(
+            "started",
+            "session-1",
+            SCHEDULE_FULFILLED_MIN_COMPLETED_PCT - 0.1,
+        );
+        assert_eq!(listed(), ["scheduled"]);
+        ride(
+            "finished",
+            "session-2",
+            SCHEDULE_FULFILLED_MIN_COMPLETED_PCT,
+        );
+        assert!(listed().is_empty());
     }
 
     #[test]
