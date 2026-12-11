@@ -240,16 +240,6 @@ fn parse_step(step: &str) -> Option<WorkoutSegment> {
     None // running pace lines etc. — signals "not a bike workout"
 }
 
-/// Parse one textbar line, expanding an optional "Nx " repeat prefix.
-pub fn parse_textbar(line: &str) -> Option<Vec<WorkoutSegment>> {
-    let (steps, reps) = parse_textbar_rep(line)?;
-    let mut out = Vec::with_capacity(steps.len() * reps as usize);
-    for _ in 0..reps {
-        out.extend(steps.iter().cloned());
-    }
-    Some(out)
-}
-
 /// One repetition of a textbar line's steps and its "Nx " repeat count (1
 /// without a prefix).
 fn parse_textbar_rep(line: &str) -> Option<(Vec<WorkoutSegment>, u32)> {
@@ -554,6 +544,13 @@ pub async fn woz_open_page(app: AppHandle, collection: String) -> Result<(), App
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// One textbar line with its "Nx " prefix expanded, as the page parser
+    /// lays it out.
+    fn parse_textbar(line: &str) -> Option<Vec<WorkoutSegment>> {
+        let (steps, reps) = parse_textbar_rep(line)?;
+        Some((0..reps).flat_map(|_| steps.iter().cloned()).collect())
+    }
 
     #[test]
     fn parses_steady_ramp_freeride_max() {
