@@ -24,6 +24,11 @@ pub const PRODUCTION_ORIGIN: &str = "https://harness-cloud.prolabs.space";
 /// the same for every Harness installation, whatever origin the client calls.
 pub const CLIENT_ID: &str = "https://harness-cloud.prolabs.space/oauth/trainerpro-desktop.json";
 
+/// Harness ends the description of every workout it delivers to Garmin with a line
+/// starting with this marker, followed by its delivery ID. It identifies a Garmin
+/// calendar copy of a Harness workout by provenance rather than by equal content.
+pub const GARMIN_DELIVERY_MARKER: &str = "Harness delivery ";
+
 const SCOPES: &str = "openid offline_access coach";
 const RESOURCE_METADATA_PATH: &str = "/.well-known/oauth-protected-resource/mcp";
 const RESOURCE_PATH: &str = "/mcp";

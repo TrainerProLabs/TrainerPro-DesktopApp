@@ -54,8 +54,8 @@ deployment still depends on the production-hosted client document.
 
 Sync runs after connection, once when Workouts first opens, and through **Refresh**
 or **Sync now**. It reads every page of Harness's current schedule
-(`GET /api/v1/scheduled-workouts?view=current`) from seven days before through
-three days after today. Harness supplies WorkoutSpec/1, which TrainerPro validates
+(`GET /api/v1/scheduled-workouts?view=current`) from today through three days
+ahead. Harness supplies WorkoutSpec/1, which TrainerPro validates
 with `tp-core` without conversion. The Harness workout ID is the schedule identity
 and its revision is stored as the external revision, so moves and revisions update
 the cached schedule in place. Timed workouts keep Harness's local time and zone;
@@ -68,9 +68,11 @@ a complete read, are retired. A failed or partial read preserves the cache.
 Cached workouts execute offline; workouts more than three days ahead are not
 cached. Provider edits cannot change loaded rides or Activity snapshots.
 
-Harness also delivers cycling workouts to a linked Garmin calendar. With both
-connections, the same session can appear twice in Next Up; TrainerPro does not
-infer identity from equal content, so connect one source for plans.
+Harness also delivers cycling workouts to a linked Garmin calendar, ending each
+Garmin description with a `Harness delivery <id>` line. While Harness is connected,
+Next Up hides Garmin workouts carrying that line, so each session appears once.
+Identity comes from that provenance marker, never from equal content; the Garmin
+copies stay stored and reappear if Harness is disconnected.
 
 Disconnecting removes local tokens and retires Harness schedules while preserving
 local copies and Activities. It does not revoke the grant on Harness; remove it on

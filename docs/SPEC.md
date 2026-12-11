@@ -19,9 +19,9 @@ open; Linux is unsupported. Outstanding gates are in [ROADMAP.md](ROADMAP.md).
 Workouts leads with a horizontally scrollable Next Up rail, then the Library.
 Next Up lists active, unfulfilled schedules in local calendar order, followed
 by up to three recommendations. Future schedules have no display cutoff beyond
-what is cached. Missed schedules remain visible through seven calendar days
-after their date, then leave the rail but remain stored. Linking an Activity
-fulfills its schedule.
+what is cached. Schedules dated before today leave the rail but remain stored.
+While Harness is connected, Garmin calendar copies of Harness workouts are
+hidden, so each session appears once. Linking an Activity fulfills its schedule.
 
 Each schedule's cutoff and labels use its placement time zone, then its account
 zone, then machine-local fallback. Recommendations rank the preceding 180 days

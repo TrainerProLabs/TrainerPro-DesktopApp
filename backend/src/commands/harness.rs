@@ -16,9 +16,7 @@ use crate::database::provider_connections;
 
 type R<T> = Result<T, AppError>;
 
-/// Harness keeps a missed workout visible in Next Up for a week, so the read
-/// looks back that far only to clear workouts cancelled after their date.
-const SYNC_LOOKBACK_DAYS: i64 = 7;
+/// Next Up starts at today, so the read covers today through this many days ahead.
 const SYNC_LOOKAHEAD_DAYS: i64 = 3;
 /// A browser sign-in the rider abandons without cancelling ends on its own.
 const SIGN_IN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
@@ -218,8 +216,7 @@ pub async fn refresh(
     let result = async {
         let today =
             crate::local_date::today_at(chrono::Utc::now(), connection.time_zone.as_deref());
-        let oldest = crate::local_date::shift(&today, -SYNC_LOOKBACK_DAYS)
-            .ok_or_else(|| AppError::new("harness_date_range", "Invalid Harness schedule date."))?;
+        let oldest = today.clone();
         let newest = crate::local_date::shift(&today, SYNC_LOOKAHEAD_DAYS)
             .ok_or_else(|| AppError::new("harness_date_range", "Invalid Harness schedule date."))?;
         let time_zone = connection

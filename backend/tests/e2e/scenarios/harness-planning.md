@@ -21,7 +21,10 @@ response bodies in test artifacts.
 2. Open Workouts. Verify the cycling workouts appear in Next Up with the right
    date, the local time for the timed one, the title, duration and targets. The
    running or strength session is absent and no sync issue is reported. Refresh
-   twice: nothing duplicates or appears in the Library.
+   twice: nothing duplicates or appears in the Library, and the second sync
+   reports the workouts as up to date. No workout dated before today appears.
+   With Garmin also connected and receiving Harness deliveries, each session
+   appears once, as a `harness` card.
 3. Have the operator move one workout and revise another through the Harness agent.
    Refresh and verify the moved date and revised content without duplicates.
    Cancel one and verify it leaves Next Up after refresh.

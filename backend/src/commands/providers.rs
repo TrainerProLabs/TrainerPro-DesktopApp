@@ -47,7 +47,7 @@ const PROVIDERS: &[ProviderDefinition] = &[
         id: tp_integrations::harness::PROVIDER_ID,
         name: "Harness",
         description: "Cycling workouts your Harness coach schedules appear in Next Up.",
-        notice: Some("Harness also delivers workouts to a linked Garmin calendar. Connect one source for plans to avoid seeing the same workout twice."),
+        notice: Some("Harness also delivers workouts to a linked Garmin calendar. While Harness is connected, Next Up shows each of those workouts once."),
         manual_import_url: None,
         capabilities: &[ProviderCapability::Planning],
     },

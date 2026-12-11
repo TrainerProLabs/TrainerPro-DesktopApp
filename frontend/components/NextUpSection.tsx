@@ -3,7 +3,7 @@ import { AppError, NextUpItem, SchedulePlacement, fmtDuration, ipc } from "../ip
 import WorkoutGraph from "./WorkoutGraph";
 import { libraryDetailView, useStore } from "../state";
 import { dateKeyInZone } from "../date";
-import { refreshPlanConnections } from "../providers";
+import { refreshPlanConnections, planSyncSummary } from "../providers";
 
 let automaticProviderSyncStarted = false;
 
@@ -66,8 +66,8 @@ export default function NextUpSection() {
         const name = outcome.connection.provider.name;
         if (outcome.error) pushToast("warn", `${name} sync failed: ${outcome.error.message}`);
         else if (showSuccess || outcome.report.issues.length > 0) {
-          pushToast(outcome.report.issues.length ? "warn" : "info", outcome.report.issues.length
-            ? `${name} synced with ${outcome.report.issues.length} workout issue(s)` : `${name} is up to date`);
+          const summary = planSyncSummary(name, outcome.report);
+          pushToast(summary.level, summary.message);
         }
       }
     } catch (error) {
