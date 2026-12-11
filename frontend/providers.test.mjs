@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { before, test } from "node:test";
 
-let refreshPlanConnections;
+let refreshPlanConnections, planSyncSummary;
 before(async () => {
   const result = await build({
     entryPoints: [new URL("./providers.ts", import.meta.url).pathname],
     bundle: true, format: "esm", platform: "node", write: false,
   });
-  ({ refreshPlanConnections } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
+  ({ refreshPlanConnections, planSyncSummary } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
 });
 
 function connection(id, capabilities, state = "connected") {
@@ -52,4 +52,14 @@ test("Garmin planning refresh does not invoke Activity uploads", async () => {
   ], async (id) => { calls.push(id); return { inserted: 1, issues: [] }; });
   assert.deepEqual(calls, ["garmin"]);
   assert.equal(outcomes[0].report.inserted, 1);
+});
+
+test("a sync summary counts every workout in the window, including a repeat sync that changes nothing", () => {
+  const report = (counts) => ({ inserted: 0, updated: 0, unchanged: 0, removed: 0, unsupported: 0, issues: [], oldest_date_local: "2026-12-10", newest_date_local: "2026-12-13", ...counts });
+  assert.deepEqual(planSyncSummary("Harness", report({ inserted: 2, removed: 1 })),
+    { level: "info", message: "Harness synced 2 workouts: 2 new, 1 removed" });
+  assert.deepEqual(planSyncSummary("Harness", report({ unchanged: 3 })),
+    { level: "info", message: "Harness is up to date: 3 workouts" });
+  assert.deepEqual(planSyncSummary("Garmin", report({ unchanged: 1, issues: ["bad"] })),
+    { level: "warn", message: "Garmin synced with 1 workout issue(s)" });
 });

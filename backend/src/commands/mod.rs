@@ -3,6 +3,7 @@
 pub(crate) mod activity_history;
 pub(crate) mod device;
 pub(crate) mod garmin;
+pub(crate) mod harness;
 pub(crate) mod mini_hud;
 pub(crate) mod next_up;
 pub(crate) mod player;

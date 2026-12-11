@@ -16,7 +16,6 @@ const LOCAL_FAVORITES_RECOMMENDER: &str = "local_favorites";
 const LOCAL_FAVORITES_LOOKBACK_DAYS: i64 = 180;
 const MILLISECONDS_PER_DAY: i64 = 86_400_000;
 const RECOMMENDATION_LIMIT: usize = 3;
-const SCHEDULE_OVERDUE_RETENTION_DAYS: i64 = 7;
 // Every local calendar date is at most one day behind UTC. Fetch a broad
 // candidate window, then apply each schedule's effective-zone cutoff.
 const TIME_ZONE_DATE_MARGIN_DAYS: i64 = 1;
@@ -42,15 +41,6 @@ pub enum NextUpItem {
         training_focus: String,
         workout: WorkoutSummary,
     },
-}
-
-fn oldest_scheduled_date_local(today_date_local: &str) -> Result<String, AppError> {
-    local_date::shift(today_date_local, -SCHEDULE_OVERDUE_RETENTION_DAYS).ok_or_else(|| {
-        AppError::new(
-            "next_up_date",
-            format!("Invalid local date {today_date_local:?}"),
-        )
-    })
 }
 
 pub fn list(state: &State<'_, AppState>) -> Result<Vec<NextUpItem>, AppError> {
@@ -81,31 +71,60 @@ fn scheduled_at(
 ) -> Result<Vec<scheduled_workouts::ScheduledWorkoutWithDefinitionRow>, AppError> {
     let earliest = local_date::shift(
         &now_utc.date_naive().to_string(),
-        -SCHEDULE_OVERDUE_RETENTION_DAYS - TIME_ZONE_DATE_MARGIN_DAYS,
+        -TIME_ZONE_DATE_MARGIN_DAYS,
     )
     .ok_or_else(|| AppError::new("next_up_date", "Could not calculate the schedule window."))?;
     let candidates = scheduled_workouts::list_for_next_up(conn, &earliest)?;
-    let mut account_zones = HashMap::new();
+    // With Harness connected, its workouts arrive directly; the Garmin calendar
+    // copies Harness delivered would show every session twice.
+    let harness_connected =
+        provider_connections::get_active_by_provider(conn, tp_integrations::harness::PROVIDER_ID)?
+            .is_some();
+    let mut connections = HashMap::new();
     let mut scheduled = Vec::new();
     for mut row in candidates {
-        if row.schedule.scheduled_time_zone.is_none() {
-            if let Some(connection_id) = &row.schedule.provider_connection_id {
-                if !account_zones.contains_key(connection_id) {
-                    let zone = provider_connections::get(conn, connection_id)?
-                        .and_then(|connection| connection.time_zone);
-                    account_zones.insert(connection_id.clone(), zone);
-                }
+        let mut provider = None;
+        if let Some(connection_id) = &row.schedule.provider_connection_id {
+            if !connections.contains_key(connection_id) {
+                let connection = provider_connections::get(conn, connection_id)?;
+                connections.insert(
+                    connection_id.clone(),
+                    connection.map(|row| (row.provider, row.time_zone)),
+                );
+            }
+            let (connection_provider, account_zone) =
+                connections[connection_id].clone().unwrap_or_default();
+            provider = Some(connection_provider);
+            if row.schedule.scheduled_time_zone.is_none() {
                 // This read projection supplies the effective zone to the UI,
                 // including all-day dates, without changing stored placement.
-                row.schedule.scheduled_time_zone = account_zones[connection_id].clone();
+                row.schedule.scheduled_time_zone = account_zone;
             }
         }
+        if harness_connected
+            && provider.as_deref() == Some(tp_integrations::garmin::PROVIDER_ID)
+            && is_harness_delivery(&row.definition.tpw_json)
+        {
+            continue;
+        }
+        // Next Up answers what to ride now: past dates leave it, missed or not.
         let today = local_date::today_at(now_utc, row.schedule.scheduled_time_zone.as_deref());
-        if row.schedule.scheduled_date_local >= oldest_scheduled_date_local(&today)? {
+        if row.schedule.scheduled_date_local >= today {
             scheduled.push(row);
         }
     }
     Ok(scheduled)
+}
+
+fn is_harness_delivery(tpw_json: &str) -> bool {
+    serde_json::from_str::<serde_json::Value>(tpw_json)
+        .ok()
+        .and_then(|spec| spec["description"].as_str().map(str::to_owned))
+        .is_some_and(|description| {
+            description
+                .lines()
+                .any(|line| line.starts_with(tp_integrations::harness::GARMIN_DELIVERY_MARKER))
+        })
 }
 
 fn assemble(
@@ -175,9 +194,9 @@ mod tests {
             VALUES ('east','east-source','1','Europe/Zurich',1,1), ('west','west-source','2','America/New_York',1,1);
             INSERT INTO workout_definitions(id,tpw_json,created_at,updated_at) VALUES ('definition','{}',1,1);
             INSERT INTO scheduled_workouts(id,workout_definition_id,scheduled_date_local,provider_connection_id,external_event_id,created_at_unix_ms,updated_at_unix_ms)
-            VALUES ('east-day','definition','2026-09-13','east','1',1,1), ('west-day','definition','2026-09-13','west','1',1,1);
+            VALUES ('east-day','definition','2026-09-20','east','1',1,1), ('west-day','definition','2026-09-20','west','1',1,1);
             INSERT INTO scheduled_workouts(id,workout_definition_id,scheduled_date_local,scheduled_time_local,scheduled_time_zone,provider_connection_id,external_event_id,created_at_unix_ms,updated_at_unix_ms)
-            VALUES ('explicit-west','definition','2026-09-13','07:00:00','America/New_York','east','2',1,1);").unwrap();
+            VALUES ('explicit-west','definition','2026-09-20','07:00:00','America/New_York','east','2',1,1);").unwrap();
         let now = Utc.with_ymd_and_hms(2026, 9, 20, 22, 30, 0).unwrap();
         let rows = scheduled_at(&conn, now).unwrap();
         assert_eq!(
@@ -195,7 +214,7 @@ mod tests {
             .unwrap()
             .scheduled_time_zone
             .is_none());
-        let local_cutoff = oldest_scheduled_date_local(&local_date::today_at(now, None)).unwrap();
+        let local_cutoff = local_date::today_at(now, None);
         conn.execute("INSERT INTO scheduled_workouts(id,workout_definition_id,scheduled_date_local,created_at_unix_ms,updated_at_unix_ms) VALUES ('local','definition',?1,1,1)", [&local_cutoff]).unwrap();
         let rows = scheduled_at(&conn, now).unwrap();
         let local = rows.iter().find(|row| row.schedule.id == "local").unwrap();
@@ -253,18 +272,50 @@ mod tests {
     }
 
     #[test]
-    fn overdue_window_keeps_seven_calendar_days() {
+    fn past_schedules_leave_next_up_and_today_stays() {
+        use chrono::TimeZone;
+        let conn = crate::database::test_connection();
+        conn.execute_batch("INSERT INTO workout_definitions(id,tpw_json,created_at,updated_at) VALUES ('definition','{}',1,1);
+            INSERT INTO scheduled_workouts(id,workout_definition_id,scheduled_date_local,created_at_unix_ms,updated_at_unix_ms)
+            VALUES ('yesterday','definition','2026-09-19',1,1), ('today','definition','2026-09-20',1,1), ('tomorrow','definition','2026-09-21',1,1);").unwrap();
+        let now = chrono::Local
+            .with_ymd_and_hms(2026, 9, 20, 12, 0, 0)
+            .unwrap()
+            .with_timezone(&Utc);
+        let rows = scheduled_at(&conn, now).unwrap();
         assert_eq!(
-            oldest_scheduled_date_local("2026-09-21").unwrap(),
-            "2026-09-14"
+            rows.iter()
+                .map(|row| row.schedule.id.as_str())
+                .collect::<Vec<_>>(),
+            ["today", "tomorrow"]
         );
-        assert_eq!(
-            oldest_scheduled_date_local("2026-01-03").unwrap(),
-            "2025-12-27"
-        );
-        assert_eq!(
-            oldest_scheduled_date_local("2026-02-29").unwrap_err().code,
-            "next_up_date"
-        );
+    }
+
+    #[test]
+    fn garmin_copies_of_harness_workouts_hide_only_while_harness_is_connected() {
+        use chrono::TimeZone;
+        let delivered = r#"{"format":"WorkoutSpec","version":1,"title":"Z4","description":"Same warm-up.\nHarness delivery 7f0c1a2b-0000-4000-8000-000000000001","prescription":{"sport":"cycling","steps":[{"type":"steady","duration_seconds":600,"power":{"type":"percent_ftp","percent":70}}]}}"#;
+        let conn = crate::database::test_connection();
+        conn.execute_batch("INSERT INTO provider_connections(id, provider, external_account_id, created_at_unix_ms, updated_at_unix_ms)
+            VALUES ('garmin','garmin','1',1,1), ('harness','harness','athlete',1,1);").unwrap();
+        for (id, json) in [("delivered", delivered), ("own", TAGGED_TPW_JSON)] {
+            conn.execute("INSERT INTO workout_definitions(id,tpw_json,created_at,updated_at) VALUES (?1,?2,1,1)", [id, json]).unwrap();
+        }
+        conn.execute_batch("INSERT INTO scheduled_workouts(id,workout_definition_id,scheduled_date_local,provider_connection_id,external_event_id,created_at_unix_ms,updated_at_unix_ms)
+            VALUES ('garmin-copy','delivered','2026-09-21','garmin','1',1,1),
+                   ('garmin-own','own','2026-09-21','garmin','2',1,1),
+                   ('harness-original','delivered','2026-09-21','harness','h1',1,1);").unwrap();
+        let now = Utc.with_ymd_and_hms(2026, 9, 20, 12, 0, 0).unwrap();
+        let ids = |conn: &rusqlite::Connection| {
+            scheduled_at(conn, now)
+                .unwrap()
+                .into_iter()
+                .map(|row| row.schedule.id)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(ids(&conn), ["garmin-own", "harness-original"]);
+        provider_connections::mark_disconnected(&conn, "harness", 2).unwrap();
+        conn.execute("UPDATE scheduled_workouts SET removed_at_unix_ms = 2 WHERE provider_connection_id = 'harness'", []).unwrap();
+        assert_eq!(ids(&conn), ["garmin-copy", "garmin-own"]);
     }
 }

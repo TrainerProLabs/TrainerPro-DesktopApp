@@ -225,6 +225,7 @@ export interface ProviderConnection {
 }
 
 export type GarminSignInResult = { status: "connected" | "cancelled" };
+export type HarnessSignInResult = { status: "connected" | "cancelled" };
 
 export interface PlanSyncReport {
   inserted: number;
@@ -395,6 +396,8 @@ export const ipc = {
   openActivityImport: (providerId: string) => invoke<void>("open_activity_import", { providerId }),
   connectGarmin: (attemptId: string) => invoke<GarminSignInResult>("connect_garmin", { attemptId }),
   cancelGarminSignIn: (attemptId: string) => invoke<void>("cancel_garmin_sign_in", { attemptId }),
+  connectHarness: (attemptId: string) => invoke<HarnessSignInResult>("connect_harness", { attemptId }),
+  cancelHarnessSignIn: (attemptId: string) => invoke<void>("cancel_harness_sign_in", { attemptId }),
   listActivities: () => invoke<ActivityRow[]>("list_activities"),
   deleteActivity: (id: string) => invoke<void>("delete_activity", { id }),
   saveFitAs: (id: string, destPath: string) => invoke<void>("save_fit_as", { id, destPath }),

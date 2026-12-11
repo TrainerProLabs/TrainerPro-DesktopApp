@@ -1,0 +1,83 @@
+{
+  "items": [
+    {
+      "id": "6f1c1f43-6c55-4f0e-9a43-1c7a2a4c1a01",
+      "revision": 1,
+      "state": "scheduled",
+      "recorded_at": "2030-01-01T08:00:00Z",
+      "plan_change_id": "0b8d6c51-7d55-4a0d-8e8f-0d3a8d1b2c01",
+      "data": {
+        "date": "2030-01-02",
+        "local_time": "07:30:00",
+        "timezone": "Europe/Zurich",
+        "sport": "cycling",
+        "duration_seconds": 2340,
+        "title": "Synthetic threshold builder",
+        "purpose": "Raise sustainable power",
+        "notes": null,
+        "fixed": false,
+        "selected_thresholds": [],
+        "workout_definition": {
+          "format": "WorkoutSpec",
+          "version": 1,
+          "title": "Synthetic threshold builder",
+          "description": "Steady, controlled efforts",
+          "prescription": {
+            "sport": "cycling",
+            "steps": [
+              {
+                "type": "steady",
+                "duration_seconds": 600,
+                "power": { "type": "percent_ftp_range", "min_percent": 50, "max_percent": 60 }
+              },
+              {
+                "type": "repeat",
+                "count": 3,
+                "steps": [
+                  { "type": "steady", "duration_seconds": 300, "power": { "type": "watts", "watts": 250 } },
+                  { "type": "steady", "duration_seconds": 180, "power": { "type": "percent_ftp", "percent": 55 } }
+                ]
+              },
+              {
+                "type": "steady",
+                "duration_seconds": 300,
+                "power": { "type": "percent_ftp", "percent": 50 }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "6f1c1f43-6c55-4f0e-9a43-1c7a2a4c1a02",
+      "revision": 1,
+      "state": "scheduled",
+      "recorded_at": "2030-01-01T08:00:00Z",
+      "plan_change_id": "0b8d6c51-7d55-4a0d-8e8f-0d3a8d1b2c01",
+      "data": {
+        "date": "2030-01-03",
+        "local_time": null,
+        "timezone": "Europe/Zurich",
+        "sport": "running",
+        "duration_seconds": 1800,
+        "title": "Synthetic easy run",
+        "purpose": "Aerobic support",
+        "notes": null,
+        "fixed": false,
+        "selected_thresholds": [],
+        "workout_definition": {
+          "format": "WorkoutSpec",
+          "version": 1,
+          "title": "Synthetic easy run",
+          "prescription": {
+            "sport": "running",
+            "steps": [
+              { "type": "step", "end": { "type": "time", "duration_seconds": 1800 }, "target": { "type": "open" } }
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "next_cursor": "2030-01-01T08:00:00Z~6f1c1f43-6c55-4f0e-9a43-1c7a2a4c1a02"
+}

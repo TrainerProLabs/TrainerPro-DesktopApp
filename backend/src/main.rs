@@ -12,6 +12,7 @@ mod device_hub;
 mod device_owner;
 mod garmin_sync;
 mod garmin_workouts;
+mod harness_sync;
 mod heart_rate_monitor;
 mod legacy_provider_cleanup;
 mod local_date;
@@ -40,12 +41,14 @@ fn main() {
             let hub = device_hub::DeviceHub::new(database::devices::controller_source(&conn));
             hub.start_event_forwarders(app.handle().clone());
             app.manage(commands::garmin::GarminSignInState::default());
+            app.manage(commands::harness::HarnessSignInState::default());
             app.manage(commands::providers::ProviderOperations::default());
             app.manage(commands::providers::ActivityTransfers::default());
             app.manage(AppState {
                 db: std::sync::Mutex::new(conn),
                 data_dir,
                 credential_service: format!("{}.provider-credentials", app.config().identifier),
+                harness_origin: commands::harness::origin_for(&app.config().identifier),
                 hub,
                 player: tokio::sync::Mutex::new(None),
                 planner_cache: std::sync::Mutex::new(Vec::new()),
@@ -96,6 +99,8 @@ fn main() {
             commands::providers::open_activity_import,
             commands::garmin::browser::connect_garmin,
             commands::garmin::browser::cancel_garmin_sign_in,
+            commands::harness::connect_harness,
+            commands::harness::cancel_harness_sign_in,
             commands::activity_history::list_activities,
             commands::activity_history::delete_activity,
             commands::activity_history::save_fit_as,

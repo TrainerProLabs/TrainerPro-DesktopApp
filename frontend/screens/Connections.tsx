@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { AppError, ProviderConnection, ipc } from "../ipc";
 import { useStore } from "../state";
-import { refreshPlanConnections } from "../providers";
+import { planSyncSummary, refreshPlanConnections } from "../providers";
 import { SIGN_IN_FORMS } from "../components/provider-auth";
 
 function ConnectionCard({ connection }: { connection: ProviderConnection }) {
@@ -17,10 +17,8 @@ function ConnectionCard({ connection }: { connection: ProviderConnection }) {
       const [outcome] = await refreshPlanConnections([selected], ipc.refreshProviderPlans);
       if (!outcome) return;
       if (outcome.error) throw outcome.error;
-      const report = outcome.report;
-      pushToast(report.issues.length ? "warn" : "info", report.issues.length
-        ? `${provider.name} synced with ${report.issues.length} workout issue(s)`
-        : `${provider.name} synced: ${report.inserted} added, ${report.updated} updated, ${report.removed} removed`);
+      const summary = planSyncSummary(provider.name, outcome.report);
+      pushToast(summary.level, summary.message);
     } finally {
       await Promise.all([refreshProviderConnections(), refreshNextUp(), refreshWorkouts()]);
     }

@@ -19,10 +19,11 @@ open; Linux is unsupported. Outstanding gates are in [ROADMAP.md](ROADMAP.md).
 Workouts leads with a horizontally scrollable Next Up rail, then the Library.
 Next Up lists active, unfulfilled schedules in local calendar order, followed
 by up to three recommendations. Future schedules have no display cutoff beyond
-what is cached. Missed schedules remain visible through seven calendar days
-after their date, then leave the rail but remain stored. A linked Activity
-fulfills its schedule once it covers at least 80% of the workout's active time;
-a ride ended earlier stays in Activities and leaves the schedule in Next Up.
+what is cached. Schedules dated before today leave the rail but remain stored.
+While Harness is connected, Garmin calendar copies of Harness workouts are
+hidden, so each session appears once. A linked Activity fulfills its schedule
+once it covers at least 80% of the workout's active time; a ride ended earlier
+stays in Activities and leaves the schedule in Next Up.
 
 Each schedule's cutoff and labels use its placement time zone, then its account
 zone, then machine-local fallback. Recommendations rank the preceding 180 days
@@ -197,7 +198,7 @@ measurements; zero-duration averages are absent. Live speed/distance is not disp
 
 Settings manages FTP, weight, distance recording, FIT export, voice, libraries,
 and provider connections. [Integrations](integrations.md) defines account setup,
-inbound Garmin schedules, Garmin browser sign-in, manual Garmin
+inbound Garmin and Harness schedules, Garmin and Harness sign-in, manual Garmin
 uploads, and disconnect behavior.
 The builder never publishes calendars. [WorkoutPlanner](feature-workoutplanner.md)
 remains a separate optional library configured with a URL and optional Basic Auth.

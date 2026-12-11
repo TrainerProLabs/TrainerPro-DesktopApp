@@ -13,7 +13,7 @@ flowchart TD
     APP --> DB[(SQLite)]
     APP --> FILES[Session journals + FIT files]
     APP --> ADAPTERS[Provider application adapters]
-    ADAPTERS --> INTEGRATIONS[tp-integrations: Garmin protocols]
+    ADAPTERS --> INTEGRATIONS[tp-integrations: Garmin and Harness protocols]
     APP --> CORE[tp-core]
     APP --> HUB[Device hub + role owners]
     HUB --> MANAGER[tp-ble DeviceManager]
@@ -34,7 +34,8 @@ flowchart TD
 - **`tp-ble`** owns transport contracts, drivers, scanning, and simulators.
   `DeviceManager` serializes adapter initialization, scan cancellation, and
   connection setup. Established links operate concurrently.
-- **`tp-integrations`** owns the concrete Garmin HTTP client,
+- **`tp-integrations`** owns the concrete Garmin and Harness HTTP clients, including
+  Harness OAuth discovery, PKCE and the loopback callback listener,
   provider payloads, and protocol errors. It has no dependency on TrainerPro's
   domain model, desktop shell, database, or credential vault.
 - **Backend** owns Tauri commands/events, clocks, runtime orchestration, provider
@@ -84,7 +85,7 @@ receipt, invokes the destination, and records only a confirmed remote Activity I
 Uploads and local deletion share a transfer guard, acquired before the provider
 guard. Reconnection preserves receipts; local deletion cascades only local receipts.
 
-The backend persists rotated Garmin tokens before uploads or schedule reads. Recording and
+The backend persists rotated Garmin and Harness tokens before uploads or schedule reads. Recording and
 finalization do not depend on provider availability. Upload behavior belongs in
 [Integrations](integrations.md#garmin-connect).
 
@@ -97,6 +98,8 @@ projection uses placement zone, then account zone, then machine-local fallback.
 
 Garmin fetches bounded calendar windows through `tp-integrations`.
 Garmin resolves each distinct referenced definition once before cache reconciliation.
+Harness pages its current schedule for a bounded window and already supplies
+WorkoutSpec, which the backend validates; its revision is the external revision.
 The backend maps structured workouts to WorkoutSpec before transactionally updating
 definitions and schedules. External event identity is scoped to the provider connection.
 Reconciliation and cache behavior belong in [Integrations](integrations.md).

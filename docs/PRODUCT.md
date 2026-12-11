@@ -108,9 +108,10 @@ authoring retain their separate workflows.
 - **Garmin Connect** supplies scheduled cycling workouts and supports explicit
   completed-Activity uploads through an unofficial Web connection; see [Integrations](integrations.md#garmin-connect).
 - **TrainingPeaks and Strava** remain access- and evidence-dependent.
-- A future **AI planner** is an external planning service. It owns training
-  context, plan generation, review, and publication. TrainerPro can consume its
-  scheduled workouts and send it completed Activities through these capabilities.
+- **Harness**, the AI planner, is an external planning service. It owns training
+  context, plan generation, review, and publication. TrainerPro consumes its
+  scheduled cycling workouts as a plan source; see [Integrations](integrations.md#harness).
+  Completed Activities reach it through Garmin.
   External activity-history reads belong to that service.
 
 ## Non-goals
