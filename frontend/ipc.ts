@@ -238,6 +238,15 @@ export interface PlanSyncReport {
   newest_date_local: string;
 }
 
+/** Where a segment sits inside its innermost repeat block. */
+export interface SegmentRepeat {
+  /** Identifies the block; segments of one block share it. */
+  block_index: number;
+  /** Counts from 1. */
+  rep_number: number;
+  rep_count: number;
+}
+
 export interface WorkoutSegmentRow {
   kind: "steady" | "ramp" | "freeride";
   label: string;
@@ -246,6 +255,8 @@ export interface WorkoutSegmentRow {
   start_pct: number;
   end_pct: number;
   cadence_rpm: number | null;
+  /** Null outside a repeat; absent in rows cached before repeats were tracked. */
+  repeat?: SegmentRepeat | null;
 }
 
 export interface WorkoutDetail {

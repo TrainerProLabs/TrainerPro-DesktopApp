@@ -109,19 +109,93 @@ pub struct TextEvent {
     pub duration_s: u32,
 }
 
+/// A repeat in the flat segment list: `rep_count` consecutive repetitions of
+/// `segments_per_rep` segments, starting at `first_segment_index`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RepeatBlock {
+    pub first_segment_index: usize,
+    pub segments_per_rep: usize,
+    pub rep_count: u32,
+}
+
+impl RepeatBlock {
+    /// Index one past the block's last segment.
+    pub fn end_segment_index(&self) -> usize {
+        self.first_segment_index + self.segments_per_rep * self.rep_count as usize
+    }
+
+    pub fn contains(&self, segment_index: usize) -> bool {
+        (self.first_segment_index..self.end_segment_index()).contains(&segment_index)
+    }
+}
+
+/// Where a segment sits inside its innermost repeat.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SegmentRepeat {
+    /// Index into `ExecutableWorkout::repeat_blocks`.
+    pub block_index: usize,
+    /// Counts from 1.
+    pub rep_number: u32,
+    pub rep_count: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ExecutableWorkout {
     pub name: String,
     pub description: String,
-    /// Flat segment list; interval repeats are pre-expanded by the parser.
+    /// Flat segment list; repeats are expanded and recorded in `repeat_blocks`.
     pub segments: Vec<WorkoutSegment>,
     /// Sorted by `offset_s`; offsets are workout-absolute.
     pub text_events: Vec<TextEvent>,
+    /// Repeats over `segments`, ordered by first segment with an enclosing
+    /// block before the blocks it contains. A nested repeat has one block per
+    /// repetition of its parent.
+    #[serde(default)]
+    pub repeat_blocks: Vec<RepeatBlock>,
 }
 
 impl ExecutableWorkout {
     pub fn duration_s(&self) -> u32 {
         self.segments.iter().map(WorkoutSegment::duration_s).sum()
+    }
+
+    /// The innermost repeat holding `segment_index`, if any.
+    pub fn segment_repeat(&self, segment_index: usize) -> Option<SegmentRepeat> {
+        self.repeat_blocks
+            .iter()
+            .enumerate()
+            .filter(|(_, block)| block.contains(segment_index))
+            .min_by_key(|(_, block)| block.end_segment_index() - block.first_segment_index)
+            .map(|(block_index, block)| SegmentRepeat {
+                block_index,
+                rep_number: ((segment_index - block.first_segment_index) / block.segments_per_rep)
+                    as u32
+                    + 1,
+                rep_count: block.rep_count,
+            })
+    }
+
+    /// Every block is non-empty, lies within `segments`, and either nests
+    /// inside or stays clear of every other block.
+    pub fn repeat_blocks_are_valid(&self) -> bool {
+        let blocks = &self.repeat_blocks;
+        let well_formed = blocks.iter().all(|block| {
+            block.segments_per_rep > 0
+                && block.rep_count > 0
+                && block.end_segment_index() <= self.segments.len()
+        });
+        let nested_or_disjoint = blocks.iter().enumerate().all(|(i, a)| {
+            blocks[i + 1..].iter().all(|b| {
+                let disjoint = a.end_segment_index() <= b.first_segment_index
+                    || b.end_segment_index() <= a.first_segment_index;
+                let b_in_a = a.first_segment_index <= b.first_segment_index
+                    && b.end_segment_index() <= a.end_segment_index();
+                let a_in_b = b.first_segment_index <= a.first_segment_index
+                    && a.end_segment_index() <= b.end_segment_index();
+                disjoint || b_in_a || a_in_b
+            })
+        });
+        well_formed && nested_or_disjoint
     }
 
     /// One role per segment, in order. Recovery depends on the previous
@@ -222,6 +296,7 @@ mod tests {
 
     fn wk(segments: Vec<WorkoutSegment>) -> ExecutableWorkout {
         ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "t".into(),
             description: String::new(),
             segments,

@@ -185,6 +185,7 @@ fn compiled_definition_drives_the_existing_engine() {
 #[test]
 fn normalizes_flat_executable_workout_without_file_provenance() {
     let executable = ExecutableWorkout {
+        repeat_blocks: Vec::new(),
         name: "Imported workout".into(),
         description: "From a boundary parser".into(),
         segments: vec![

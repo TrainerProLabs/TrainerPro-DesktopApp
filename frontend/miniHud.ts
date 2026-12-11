@@ -7,6 +7,7 @@ import type {
   DeviceStatusEvent,
   PlayerMeasurement,
   PlayerState,
+  SegmentRepeat,
   WorkoutSegmentRow,
 } from "./ipc";
 import { fmtDuration } from "./ipc";
@@ -46,12 +47,14 @@ export interface HudCell {
   fault?: boolean;
 }
 
-/** The line under the cells: the interval's target, always, and in the
-    interval's last seconds the next interval's target. */
+/** The line under the cells: the interval's target, always. Its right side
+    holds one item: the next interval's target in the interval's last
+    seconds, otherwise the rep count inside a repeat block. */
 export interface HudStrip {
   target: string;
   targetColor: string;
   next: string | null;
+  rep: { number: number; count: number } | null;
 }
 
 export interface HudStatus {
@@ -87,6 +90,8 @@ export interface HudInput {
   segmentDurationS: number | null;
   /** The interval after the current one, for the strip's preview. */
   nextSegment: WorkoutSegmentRow | null;
+  /** The current interval's place in its repeat block, if it has one. */
+  segmentRepeat: SegmentRepeat | null;
   trainer: DeviceStatusEvent | null;
   hrm: DeviceStatusEvent | null;
   /** Set once the ride is recorded; the HUD then shows totals. */
@@ -210,6 +215,7 @@ export function hudView(input: HudInput): HudView {
     ftpW,
     segmentDurationS,
     nextSegment,
+    segmentRepeat,
     trainer,
     hrm,
     summary,
@@ -263,6 +269,7 @@ export function hudView(input: HudInput): HudView {
 
   const ending =
     live && player.seg_idx !== null && player.seg_remaining_s <= HUD_ENDING_LEAD_S;
+  const next = ending ? nextTargetText(nextSegment, ftpW, player.intensity) : null;
   // Elapsed needs the interval's planned length; without it the clock
   // stays on remaining.
   const intervalElapsedS =
@@ -363,7 +370,11 @@ export function hudView(input: HudInput): HudView {
     strip: {
       target: targetText(mode, target, cadenceTarget),
       targetColor: player.erg_enabled ? HUD_COLOR_NEUTRAL : HUD_COLOR_CHANGED,
-      next: ending ? nextTargetText(nextSegment, ftpW, player.intensity) : null,
+      next,
+      rep:
+        next === null && segmentRepeat !== null
+          ? { number: segmentRepeat.rep_number, count: segmentRepeat.rep_count }
+          : null,
     },
     caption: cue,
     intensityPct,

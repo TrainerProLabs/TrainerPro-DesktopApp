@@ -19,7 +19,10 @@ use roxmltree::Node;
 
 use super::{ParseError, ParseWarning, Parsed, SourceFormat};
 use crate::consts::{POWER_FRACTION_MAX, POWER_FRACTION_MIN, TEXT_EVENT_DEFAULT_S};
-use crate::model::{ExecutableWorkout, PowerTarget, TextEvent, WorkoutSegment};
+use crate::model::{ExecutableWorkout, PowerTarget, RepeatBlock, TextEvent, WorkoutSegment};
+
+/// An `<IntervalsT>` repetition is one on step then one off step.
+const INTERVALS_T_SEGMENTS_PER_REP: usize = 2;
 use crate::workout_spec::midpoint;
 
 pub fn parse_zwo(input: &str) -> Result<Parsed, ParseError> {
@@ -57,6 +60,7 @@ pub fn parse_zwo(input: &str) -> Result<Parsed, ParseError> {
 
     let mut segments: Vec<WorkoutSegment> = Vec::new();
     let mut text_events: Vec<TextEvent> = Vec::new();
+    let mut repeat_blocks: Vec<RepeatBlock> = Vec::new();
     let mut elapsed_s: u32 = 0;
 
     for el in workout_el.children().filter(|n| n.is_element()) {
@@ -109,6 +113,11 @@ pub fn parse_zwo(input: &str) -> Result<Parsed, ParseError> {
                     ],
                     &mut warnings,
                 );
+                repeat_blocks.push(RepeatBlock {
+                    first_segment_index: segments.len(),
+                    segments_per_rep: INTERVALS_T_SEGMENTS_PER_REP,
+                    rep_count: repeat,
+                });
                 for _ in 0..repeat {
                     segments.push(WorkoutSegment::Steady {
                         duration_s: on_s,
@@ -217,6 +226,7 @@ pub fn parse_zwo(input: &str) -> Result<Parsed, ParseError> {
             description,
             segments,
             text_events,
+            repeat_blocks,
         },
         source_format: SourceFormat::Zwo,
         warnings,
@@ -964,6 +974,7 @@ mod writer_tests {
     #[test]
     fn to_zwo_roundtrips_through_parse_zwo() {
         let w = ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "RT <&> test".into(),
             description: "desc".into(),
             segments: vec![

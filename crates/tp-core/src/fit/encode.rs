@@ -910,6 +910,7 @@ mod tests {
     /// then a 15 s interval; the ride ended inside the second step.
     fn workout() -> ExecutableWorkout {
         ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "2x20".into(),
             description: String::new(),
             segments: vec![
@@ -1295,6 +1296,7 @@ mod tests {
         let s = samples();
         let t = totals();
         let w = ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "roles".into(),
             description: String::new(),
             segments: vec![

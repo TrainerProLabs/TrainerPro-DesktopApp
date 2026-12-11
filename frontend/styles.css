@@ -569,6 +569,94 @@ button.big {
 .lap-row-skipped {
   color: var(--muted);
 }
+/* Repeat blocks: a title with one bar per rep, then folds around the rep
+   being ridden. */
+.lap-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 8px 9px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+}
+.lap-block-text {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.lap-block-name {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.lap-block-progress {
+  flex: none;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.lap-block-bars {
+  display: flex;
+  gap: 3px;
+}
+.lap-block-bar {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+}
+.lap-block-bar-done {
+  background: var(--ok);
+}
+.lap-block-bar-current {
+  background: var(--fg);
+}
+.lap-fold {
+  border-bottom: 1px solid #21262d;
+}
+.lap-fold-cell {
+  display: block;
+}
+.lap-fold-button {
+  display: flex;
+  width: 100%;
+  min-height: 34px;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 6px;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.lap-fold-button:hover {
+  color: var(--fg);
+}
+.lap-fold-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.lap-fold-chevron {
+  display: inline-block;
+  transition: transform 0.15s ease;
+}
+.lap-fold-chevron.expanded {
+  transform: rotate(90deg);
+}
+.lap-fold-detail {
+  flex: none;
+  color: var(--fg);
+}
 .lap-name {
   display: flex;
   align-items: center;
@@ -2088,6 +2176,14 @@ html.hud-window #root {
 .hud-strip-next {
   font-weight: 600;
   color: var(--warn);
+}
+.hud-strip-rep {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.hud-strip-rep-count {
+  font-weight: 400;
+  color: var(--muted);
 }
 .hud-cell {
   display: flex;

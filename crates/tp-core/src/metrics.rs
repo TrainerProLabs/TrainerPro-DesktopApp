@@ -274,6 +274,7 @@ mod tests {
 
     fn workout(segments: Vec<WorkoutSegment>) -> ExecutableWorkout {
         ExecutableWorkout {
+            repeat_blocks: Vec::new(),
             name: "w".into(),
             description: String::new(),
             segments,

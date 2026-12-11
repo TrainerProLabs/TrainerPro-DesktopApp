@@ -360,6 +360,7 @@ pub fn parse_ergmrc(input: &str, ext_hint: Option<&str>) -> Result<Parsed, Parse
             description,
             segments,
             text_events,
+            repeat_blocks: Vec::new(),
         },
         source_format,
         warnings,

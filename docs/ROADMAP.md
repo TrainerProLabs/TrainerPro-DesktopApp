@@ -16,6 +16,9 @@ Manual checks below remain open until supported by live evidence.
   scenario in packaged TrainerPro QA; the HUD caption resize, the
   target strip and the end chime from a hidden main window are unverified,
   and Windows is untested.
+- Run the [repeat progress](../backend/tests/e2e/scenarios/repeat-progress.md)
+  scenario in packaged TrainerPro QA; the HUD's rep count and the lap table's
+  folded reps are unverified in the running app, and Windows is untested.
 - Validate estimated indoor speed/distance with a disposable Garmin upload,
   including speed graphs, lap totals, and pause timing.
 - Complete Windows BLE and packaged-app validation, including Garmin browser sign-in.
