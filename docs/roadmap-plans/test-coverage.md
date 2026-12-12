@@ -37,6 +37,13 @@ directly, in the style of the existing `*.test.mjs` files.
 New tests live in `frontend/*.test.mjs` and run under `npm run test:frontend`
 and the coverage report.
 
+## Delivered so far
+
+Coverage reporting with a Rust floor, and the simulator ride and device
+scenarios on a runtime-generic backend. TrainerPro has no command that
+discards a ride (`end_ride` always records), so "discarding a ride" is covered
+as loading over a ride that never started and deleting the recorded Activity.
+
 ## Decisions
 
 1. No DOM test library for now. Test the store, and extract screen logic into

@@ -13,6 +13,9 @@ use support::ride::{SIM_CONTROLLER, SIM_HRM, SIM_TRAINER};
 use support::{eventually, Launched, Origins, Profile};
 
 const SIMULATED_DEVICES: usize = 3;
+/// Longer than the production startup-reconnect delay (1.5 s) plus its work,
+/// so a wrongly auto-connected simulator would show by then.
+const STARTUP_RECONNECT_SETTLE: std::time::Duration = std::time::Duration::from_secs(3);
 
 fn offline() -> Origins {
     Origins {
@@ -123,4 +126,21 @@ fn a_paired_controller_replaces_trainer_controls_until_forgotten() {
 
     app.ok("forget_device", json!({"role": "controller"}));
     assert_eq!(slot(&app, "controller")["saved_platform_id"], Value::Null);
+}
+
+#[test]
+fn saved_simulators_stay_disconnected_after_a_restart() {
+    let profile = Profile::new();
+    profile.launch(&offline()).connect_simulators();
+
+    let app = profile.launch(&offline());
+    std::thread::sleep(STARTUP_RECONNECT_SETTLE);
+    for (role, platform_id) in [("trainer", SIM_TRAINER), ("hrm", SIM_HRM)] {
+        let saved = slot(&app, role);
+        assert_eq!(saved["saved_platform_id"], platform_id, "{saved}");
+        assert_eq!(
+            saved["connected"], false,
+            "simulators are a QA choice and never auto-connect: {saved}"
+        );
+    }
 }

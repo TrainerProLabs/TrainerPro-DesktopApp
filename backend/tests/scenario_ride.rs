@@ -168,7 +168,7 @@ fn a_trainer_disconnect_mid_ride_pauses_and_keeps_the_recording() {
 
     app.wait_for_phase("paused");
     eventually("the trainer reports disconnected", || {
-        device_status.any(|s| s["role"] == "trainer" && s["status"] != "connected")
+        device_status.any(|s| s["role"] == "trainer" && s["status"] == "disconnected")
     });
     eventually("the rider is told why the ride paused", || {
         toasts.any(|t| {

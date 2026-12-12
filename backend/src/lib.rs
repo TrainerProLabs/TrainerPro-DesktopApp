@@ -45,8 +45,8 @@ pub struct AppEnvironment {
 }
 
 /// Open the database, build the device hub, register every managed state the
-/// commands read, and start the device event forwarders. Startup work that
-/// needs real hardware or windows (reconnect, window coupling) stays in [`run`].
+/// commands read, start the device event forwarders, and begin saved-device
+/// recovery. Window coupling, which needs real windows, stays in [`run`].
 pub fn manage_state<R: Runtime>(
     app: &AppHandle<R>,
     environment: AppEnvironment,
@@ -75,6 +75,7 @@ pub fn manage_state<R: Runtime>(
         .hub
         .start_event_forwarders(app.clone());
     legacy_provider_cleanup::spawn(app.clone());
+    device_hub::spawn_startup_reconnect(app.clone());
     Ok(())
 }
 
@@ -162,7 +163,6 @@ pub fn run() {
                     garmin_endpoints: GarminEndpoints::production(),
                 },
             )?;
-            device_hub::spawn_startup_reconnect(app.handle().clone());
             commands::mini_hud::couple_windows(app.handle());
             Ok(())
         })
