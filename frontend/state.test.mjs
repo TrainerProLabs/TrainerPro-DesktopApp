@@ -11,6 +11,7 @@ globalThis.__tauriTestBus = bus;
 const INFO_TOAST_MS = 6000;
 const ERROR_TOAST_MS = 15000;
 const AUTO_PAUSE_CORRELATION_MS = 2000;
+const MS_PER_SECOND = 1000;
 
 let useStore;
 let wireEvents;
@@ -195,7 +196,7 @@ test("a workout text cue stays up for its own duration", (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const cueDurationS = 3;
   emit("text_event", { message: "Spin it out", duration_s: cueDurationS });
-  t.mock.timers.tick(cueDurationS * 1000 - 1);
+  t.mock.timers.tick(cueDurationS * MS_PER_SECOND - 1);
   assert.equal(useStore.getState().toasts.length, 1);
   t.mock.timers.tick(1);
   assert.deepEqual(useStore.getState().toasts, []);
