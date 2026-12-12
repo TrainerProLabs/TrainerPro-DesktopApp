@@ -1,5 +1,7 @@
 # Pull-request checks: formatting, Rust and frontend tests, the frontend
 # build, and the backend user-state scenarios in backend/tests/scenario_*.rs.
+# Coverage totals go to the job summary; Rust line coverage has a floor in
+# tools/coverage/rust.mjs.
 #
 # Scenarios replace Garmin, Harness and the OS keychain with loopback stubs
 # and an in-memory vault, so no step needs secrets or provider access.
@@ -29,7 +31,12 @@ jobs:
       - name: Install Rust
         uses: dtolnay/rust-toolchain@stable
         with:
-          components: rustfmt
+          components: rustfmt, llvm-tools-preview
+
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-llvm-cov@0.9.4
 
       - name: Cache Rust build
         uses: swatinem/rust-cache@v2
@@ -49,8 +56,8 @@ jobs:
       - name: Check Rust formatting
         run: cargo fmt --all -- --check
 
-      - name: Frontend tests
-        run: npm run test:frontend
+      - name: Frontend tests with coverage
+        run: npm run coverage:frontend
 
       # Before cargo: tauri::generate_context! embeds ../dist, which is gitignored.
       - name: Frontend build
@@ -65,5 +72,6 @@ jobs:
       - name: Rust tests
         run: cargo test --workspace
 
-      - name: Rust tests with simulated devices
-        run: cargo test -p tp-app --features simulator
+      # Runs the workspace tests again with simulated devices, instrumented.
+      - name: Rust tests with simulated devices and coverage
+        run: npm run coverage:rust

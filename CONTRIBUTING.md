@@ -48,6 +48,12 @@ Pull requests and pushes to `main` run these checks in
 state, with loopback stubs serving `testdata/providers/` in place of Garmin and
 Harness.
 
+CI also reports line coverage in the job summary. `npm run coverage` produces
+the same report locally (`cargo install cargo-llvm-cov` first). Rust coverage
+must stay at or above the floor in `tools/coverage/rust.mjs`, which excludes
+the hardware-only BLE drivers; raise the floor in the pull request that earns
+it. Frontend coverage is reported without a floor.
+
 Run `cargo fmt --all -- --check` before and after Rust edits. If the baseline
 fails in unrelated files, fix only formatting introduced by your change. Before
 committing, inspect `git diff --check`, the changed-file list, and `git status`.
