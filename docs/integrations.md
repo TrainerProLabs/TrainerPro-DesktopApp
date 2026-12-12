@@ -79,8 +79,9 @@ local copies and Activities. It does not revoke the grant on Harness; remove it 
 the Harness website. TrainerPro never writes plans, completions or Activities to
 Harness.
 
-Automated tests use an in-process stub serving synthetic contract fixtures in
-`testdata/providers/harness/`. Live sign-in, schedule reads and Windows behavior
+Automated tests use in-process stubs serving synthetic contract fixtures in
+`testdata/providers/harness/`, both for the client and for backend scenarios that
+run sync alongside Garmin through the application's commands. Live sign-in, schedule reads and Windows behavior
 remain manual validation boundaries; see the
 [Harness planning scenario](../backend/tests/e2e/scenarios/harness-planning.md).
 

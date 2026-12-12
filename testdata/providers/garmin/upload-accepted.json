@@ -1,0 +1,23 @@
+{
+  "detailedImportResult": {
+    "uploadId": 7001,
+    "uploadUuid": {
+      "uuid": "00000000-0000-4000-8000-000000000001"
+    },
+    "owner": 1,
+    "fileSize": 0,
+    "processingTime": 1,
+    "creationDate": "synthetic",
+    "ipAddress": null,
+    "fileName": "TrainerPro.fit",
+    "report": null,
+    "successes": [
+      {
+        "internalId": 9001,
+        "externalId": null,
+        "messages": null
+      }
+    ],
+    "failures": []
+  }
+}

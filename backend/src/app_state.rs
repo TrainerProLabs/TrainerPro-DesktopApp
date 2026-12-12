@@ -19,6 +19,8 @@ pub struct AppState {
     pub credential_service: String,
     /// Harness origin: production, or a developer override in debug/QA builds.
     pub harness_origin: String,
+    /// Garmin service origins: production in the application, a stub in tests.
+    pub garmin_endpoints: tp_integrations::garmin::GarminEndpoints,
     pub hub: DeviceHub,
     pub player: tokio::sync::Mutex<Option<PlayerHandle>>,
     /// Last planner_list result; used for edit-URL construction.

@@ -41,7 +41,10 @@ flowchart TD
 - **Backend** owns Tauri commands/events, clocks, runtime orchestration, provider
   application adapters, credentials, persistence, and activity artifacts. SQL
   stays in focused `database` modules. WorkoutSpec conversion, sync policy, and
-  library-source clients remain here.
+  library-source clients remain here. The `tp-app` library builds managed state
+  from an `AppEnvironment` (data directory, vault service, provider origins);
+  the binary supplies production values, and the `backend/tests/scenario_*.rs`
+  suites supply loopback provider stubs and call the commands on Tauri's mock runtime.
 - **Frontend** owns presentation and transient interaction state. It hydrates
   through commands and receives ongoing state through events. Rust serialization
   and `frontend/ipc.ts` form one interface and change together.

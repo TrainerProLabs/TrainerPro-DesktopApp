@@ -131,6 +131,25 @@ pub struct Account {
     pub display_name: Option<String>,
 }
 
+/// The Garmin service origins one client talks to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct GarminEndpoints {
+    pub sso_base: String,
+    pub api_base: String,
+    pub token_url: String,
+}
+
+impl GarminEndpoints {
+    /// Garmin's production services.
+    pub fn production() -> Self {
+        Self {
+            sso_base: SSO_BASE.into(),
+            api_base: API_BASE.into(),
+            token_url: TOKEN_URL.into(),
+        }
+    }
+}
+
 pub struct GarminClient {
     http: Client,
     sso_base: String,
@@ -263,10 +282,12 @@ impl GarminClient {
 
     /// Create a client for Garmin's production services with a private cookie jar.
     pub fn new() -> Result<Self, GarminError> {
-        Self::with_endpoints(SSO_BASE, API_BASE, TOKEN_URL)
+        Self::with_endpoints(&GarminEndpoints::production())
     }
 
-    fn with_endpoints(sso: &str, api: &str, token: &str) -> Result<Self, GarminError> {
+    /// Create a client for the given service origins with a private cookie jar.
+    /// Applications use [`GarminEndpoints::production`]; tests pass a stub server.
+    pub fn with_endpoints(endpoints: &GarminEndpoints) -> Result<Self, GarminError> {
         Ok(Self {
             http: Client::builder()
                 .timeout(REQUEST_TIMEOUT)
@@ -275,9 +296,9 @@ impl GarminClient {
                 .redirect(reqwest::redirect::Policy::none())
                 .build()
                 .map_err(|_| GarminError::Network)?,
-            sso_base: sso.into(),
-            api_base: api.into(),
-            token_url: token.into(),
+            sso_base: endpoints.sso_base.clone(),
+            api_base: endpoints.api_base.clone(),
+            token_url: endpoints.token_url.clone(),
         })
     }
 
@@ -981,7 +1002,12 @@ mod tests {
             requests
         });
         (
-            GarminClient::with_endpoints(&base, &base, &format!("{base}/token")).unwrap(),
+            GarminClient::with_endpoints(&GarminEndpoints {
+                sso_base: base.clone(),
+                api_base: base.clone(),
+                token_url: format!("{base}/token"),
+            })
+            .unwrap(),
             handle,
         )
     }
@@ -1142,7 +1168,12 @@ mod tests {
                 assert!(stream.read(&mut request).unwrap() > 0);
                 stream.write_all(response.as_bytes()).unwrap();
             });
-            let client = GarminClient::with_endpoints(&base, &base, &base).unwrap();
+            let client = GarminClient::with_endpoints(&GarminEndpoints {
+                sso_base: base.clone(),
+                api_base: base.clone(),
+                token_url: base.clone(),
+            })
+            .unwrap();
             let response = client.http.get(&base).send().await.unwrap();
             assert_eq!(
                 bounded_response(response, 3).await.unwrap_err(),
@@ -1154,11 +1185,11 @@ mod tests {
 
     #[tokio::test]
     async fn rejects_invalid_bounds_and_paths_before_contacting_garmin() {
-        let client = GarminClient::with_endpoints(
-            "http://127.0.0.1:1",
-            "http://127.0.0.1:1",
-            "http://127.0.0.1:1",
-        )
+        let client = GarminClient::with_endpoints(&GarminEndpoints {
+            sso_base: "http://127.0.0.1:1".into(),
+            api_base: "http://127.0.0.1:1".into(),
+            token_url: "http://127.0.0.1:1".into(),
+        })
         .unwrap();
         for limit in [0, 101] {
             assert_eq!(

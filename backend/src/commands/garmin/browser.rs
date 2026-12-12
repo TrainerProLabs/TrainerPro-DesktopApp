@@ -156,9 +156,9 @@ pub async fn connect_garmin(
                 _ = cancelled.changed() => Ok(None),
                 result = async {
                     let callback = ticket_receiver.await.map_err(|_| AppError::new("garmin_browser", "Garmin sign-in closed before completing."))?;
-                    let client = GarminClient::new().map_err(api_error)?;
+                    let client = GarminClient::with_endpoints(&state.garmin_endpoints).map_err(api_error)?;
                     let tokens = client.sign_in_with_browser_ticket(&callback).await.map_err(api_error)?;
-                    let account = GarminClient::new().map_err(api_error)?.account(&tokens).await.map_err(api_error)?;
+                    let account = GarminClient::with_endpoints(&state.garmin_endpoints).map_err(api_error)?.account(&tokens).await.map_err(api_error)?;
                     R::Ok(Some((tokens, account)))
                 } => result,
             };

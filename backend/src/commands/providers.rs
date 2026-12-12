@@ -6,7 +6,7 @@ use std::{collections::HashMap, future::Future, sync::Mutex as DbMutex};
 
 use rusqlite::Connection;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::{Mutex, MutexGuard};
 
@@ -278,8 +278,8 @@ pub async fn disconnect_provider(
 }
 
 #[tauri::command]
-pub async fn upload_activity(
-    app: AppHandle,
+pub async fn upload_activity<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: State<'_, AppState>,
     operations: State<'_, ProviderOperations>,
     transfers: State<'_, ActivityTransfers>,
