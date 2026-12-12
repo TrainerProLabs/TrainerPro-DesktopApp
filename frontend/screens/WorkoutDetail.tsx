@@ -82,11 +82,9 @@ export default function WorkoutDetail() {
   async function ride() {
     try {
       const ps =
-        d.source === "planner"
-          ? await ipc.plannerRide(d.wid!)
-          : d.source === "woz"
-            ? await ipc.wozRide(d.wozRef!.collection, d.wozRef!.workoutRef)
-            : await ipc.loadWorkout(d.id!, d.scheduledWorkoutId ?? null);
+        d.source === "woz"
+          ? await ipc.wozRide(d.wozRef!.collection, d.wozRef!.workoutRef)
+          : await ipc.loadWorkout(d.id!, d.scheduledWorkoutId ?? null);
       useStore.getState().loadPlayer(ps);
       void useStore.getState().refreshWorkouts();
       go("player");
@@ -98,30 +96,6 @@ export default function WorkoutDetail() {
       } else {
         pushToast("error", err.message ?? String(e));
       }
-    }
-  }
-
-  async function refreshDetail() {
-    if (d.source !== "planner" || d.wid == null) return;
-    try {
-      const p = await ipc.plannerPreview(d.wid);
-      const row = useStore.getState().plannerRows.find((w) => w.wid === d.wid);
-      useStore.setState({
-        detail: {
-          ...d,
-          name: row?.title ?? d.name,
-          tags: row?.tags ?? d.tags,
-          duration_s: p.duration_s,
-          est_if: p.est_if,
-          est_tss: p.est_tss,
-          graph: p.graph,
-          segments: p.segments,
-          contentKey: row?.dsl ?? d.contentKey,
-          updateAvailable: false,
-        },
-      });
-    } catch (e) {
-      pushToast("error", (e as AppError).message ?? String(e));
     }
   }
 
@@ -156,12 +130,7 @@ export default function WorkoutDetail() {
     1,
   );
   const tree = buildIntervalTree(d.segments);
-  const badge =
-    d.source === "planner" || d.origin === "planner"
-      ? "planner"
-      : d.source === "woz" || d.origin === "whatsonzwift"
-        ? "zwift"
-        : null;
+  const badge = d.source === "woz" || d.origin === "whatsonzwift" ? "zwift" : null;
 
   const stat = (value: string, label: string) => (
     <div className="stat">
@@ -179,14 +148,6 @@ export default function WorkoutDetail() {
         <h1>{d.name}</h1>
         {badge && <span className="badge">{badge}</span>}
       </header>
-      {d.updateAvailable && (
-        <div className="update-banner">
-          This workout changed on the server.
-          <button className="primary" onClick={refreshDetail}>
-            Refresh
-          </button>
-        </div>
-      )}
       <div className="row gap detail-actions">
         {d.source === "library" && !d.scheduledWorkoutId && (
           <button className="danger" onClick={del}>
@@ -210,9 +171,6 @@ export default function WorkoutDetail() {
         )}
         {d.source === "library" && d.editBlocker && (
           <span className="muted edit-blocker">{d.editBlocker}</span>
-        )}
-        {d.source === "planner" && (
-          <button onClick={() => ipc.plannerOpenEditor(d.wid!)}>Edit in Planner ↗</button>
         )}
         {d.source === "woz" && (
           <button onClick={() => ipc.wozOpenPage(d.wozRef!.collection)}>

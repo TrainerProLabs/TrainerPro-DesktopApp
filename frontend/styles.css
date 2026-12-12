@@ -1120,7 +1120,7 @@ button.big {
   border-left-color: var(--danger);
 }
 
-/* --- library tabs / planner --- */
+/* --- library tabs --- */
 .tabs {
   display: flex;
   gap: 4px;
@@ -1224,19 +1224,7 @@ button.big {
   font-weight: 600;
   vertical-align: 2px;
 }
-.planner-banner,
-.planner-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 4px 14px 4px 0;
-  margin-bottom: 12px;
-}
-.planner-rows {
-  display: flex;
-  flex-direction: column;
-}
-.planner-empty {
+.source-empty {
   padding: 30px 0;
 }
 
@@ -1267,8 +1255,8 @@ button.big {
   background: none;
 }
 
-/* --- planner integrated view --- */
-.planner-toolbar {
+/* --- library source tabs --- */
+.source-toolbar {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -1287,61 +1275,10 @@ button.big {
   outline: none;
   border-color: var(--accent);
 }
-.planner-meta {
+.source-meta {
   flex: 1;
   font-size: 12px;
 }
-.chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin-bottom: 14px;
-}
-.chip {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  border-radius: 999px;
-  padding: 3px 12px;
-  font-size: 12px;
-  font-weight: 600;
-}
-.chip.active {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: #1b2536;
-}
-.chip.tiny {
-  padding: 1px 8px;
-  font-size: 10px;
-  pointer-events: none;
-}
-.card-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  padding-top: 2px;
-}
-.thumb-pending {
-  height: 80px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: var(--muted);
-  font-size: 12px;
-}
-.workout-card .edit-link {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  opacity: 0;
-  color: var(--accent);
-  font-size: 15px;
-}
-.workout-card:hover .edit-link {
-  opacity: 1;
-}
-
 /* --- workout detail --- */
 .detail-graph {
   height: 180px;
@@ -1605,28 +1542,6 @@ button.big {
 .collection-card:hover {
   border-color: var(--accent);
   background: #1b2536;
-}
-
-.sort-select {
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  color: var(--fg);
-  border-radius: 8px;
-  padding: 8px 10px;
-  font-size: 13px;
-}
-
-.update-banner {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  background: #1b2536;
-  border: 1px solid var(--accent);
-  border-radius: 10px;
-  padding: 8px 14px;
-  margin: 6px 0 10px;
-  font-size: 14px;
-  max-width: 720px;
 }
 
 /* --- player: metric icons, clocks, ERG toggle --- */

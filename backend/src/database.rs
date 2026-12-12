@@ -37,7 +37,7 @@ const MIGRATIONS: &[&str] = &[
 
     CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
     ",
-    // v2: provenance for workouts imported from integrations (WorkoutPlanner)
+    // v2: provenance for workouts imported from integrations
     "
     ALTER TABLE workouts ADD COLUMN origin TEXT;
     ALTER TABLE workouts ADD COLUMN origin_id INTEGER;
@@ -232,6 +232,8 @@ const MIGRATIONS: &[&str] = &[
     ",
     // v15: remove the retired provider while preserving Activities and local copies.
     include_str!("database/remove_intervals_icu.sql"),
+    // v16: remove WorkoutPlanner; its ridden workouts become local copies.
+    include_str!("database/remove_workoutplanner.sql"),
 ];
 
 /// Schema versions whose incremental steps were folded into an earlier entry.
@@ -635,6 +637,64 @@ mod tests {
             .unwrap(),
             MIGRATIONS.len() as i64
         );
+    }
+
+    #[test]
+    fn workoutplanner_removal_drops_credentials_and_keeps_ridden_workouts_local() {
+        const BEFORE_REMOVAL_VERSION: usize = 15;
+        let conn = rusqlite::Connection::open_in_memory().unwrap();
+        for sql in MIGRATIONS.iter().take(BEFORE_REMOVAL_VERSION) {
+            conn.execute_batch(sql).unwrap();
+        }
+        conn.pragma_update(None, "user_version", BEFORE_REMOVAL_VERSION)
+            .unwrap();
+        conn.execute_batch(
+            r#"INSERT INTO settings VALUES
+                 ('sources', '{"planner":{"enabled":true,"values":{"url":"u","user":"rider","pass":"pw"}},"woz":{"enabled":true,"values":{}}}'),
+                 ('planner', '{"url":"u","user":"rider","pass":"pw","enabled":true}');
+               INSERT INTO source_cache VALUES
+                 ('planner','list',NULL,'[]',1), ('woz','collections',NULL,'[]',1);
+               INSERT INTO workout_definitions(id,tpw_json,created_at,updated_at,origin,origin_id,origin_ref)
+               VALUES ('ridden','{}',1,1,'planner',42,'42'),
+                      ('zwift','{}',1,1,'whatsonzwift',NULL,'ref');
+               INSERT INTO activities(id, workout_definition_id, workout_name, started_at_unix_ms, elapsed_s, timer_s, ftp_used_w, final_intensity_multiplier, fit_path, journal_path, completed_pct)
+               VALUES ('ride','ridden','Test',1,30,30,200,1,'/missing.fit','/missing.jsonl',100);"#,
+        )
+        .unwrap();
+
+        let conn = prepare(conn).unwrap();
+        assert_eq!(
+            settings::get(&conn, "sources").unwrap().as_deref(),
+            Some(r#"{"woz":{"enabled":true,"values":{}}}"#)
+        );
+        assert_eq!(settings::get(&conn, "planner").unwrap(), None);
+        assert_eq!(source_cache::get(&conn, "planner", "list").unwrap(), None);
+        assert!(source_cache::get(&conn, "woz", "collections")
+            .unwrap()
+            .is_some());
+        assert_eq!(
+            workout_definitions::get(&conn, "ridden")
+                .unwrap()
+                .unwrap()
+                .origin,
+            None
+        );
+        assert_eq!(
+            workout_definitions::get(&conn, "zwift")
+                .unwrap()
+                .unwrap()
+                .origin
+                .as_deref(),
+            Some("whatsonzwift")
+        );
+        let ride_definition: Option<String> = conn
+            .query_row(
+                "SELECT workout_definition_id FROM activities WHERE id = 'ride'",
+                [],
+                |row| row.get(0),
+            )
+            .unwrap();
+        assert_eq!(ride_definition.as_deref(), Some("ridden"));
     }
 
     #[test]

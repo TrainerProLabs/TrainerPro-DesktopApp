@@ -51,10 +51,10 @@ mod tests {
     #[test]
     fn put_get_upsert_roundtrip() {
         let conn = super::super::test_connection();
-        assert_eq!(get(&conn, "planner", "list").unwrap(), None);
+        assert_eq!(get(&conn, "woz", "list").unwrap(), None);
 
-        put(&conn, "planner", "list", Some("h1"), "[1]", 100).unwrap();
-        let cached = get(&conn, "planner", "list").unwrap().unwrap();
+        put(&conn, "woz", "list", Some("h1"), "[1]", 100).unwrap();
+        let cached = get(&conn, "woz", "list").unwrap().unwrap();
         assert_eq!(
             (
                 cached.value.as_str(),
@@ -64,9 +64,9 @@ mod tests {
             ("[1]", Some("h1"), 100)
         );
 
-        put(&conn, "planner", "list", Some("h2"), "[2]", 200).unwrap();
-        let cached = get(&conn, "planner", "list").unwrap().unwrap();
+        put(&conn, "woz", "list", Some("h2"), "[2]", 200).unwrap();
+        let cached = get(&conn, "woz", "list").unwrap().unwrap();
         assert_eq!((cached.value.as_str(), cached.fetched_at_ms), ("[2]", 200));
-        assert_eq!(get(&conn, "woz", "list").unwrap(), None);
+        assert_eq!(get(&conn, "other", "list").unwrap(), None);
     }
 }

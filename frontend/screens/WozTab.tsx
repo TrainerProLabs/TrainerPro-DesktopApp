@@ -68,7 +68,7 @@ export default function WozTab() {
 
   if (status === "error") {
     return (
-      <div className="planner-empty">
+      <div className="source-empty">
         <p className="empty">whatsonzwift.com: {error}</p>
         <button
           className="primary"
@@ -95,14 +95,14 @@ export default function WozTab() {
     const visible = collections.filter((c) => !q || c.title.toLowerCase().includes(q));
     return (
       <div>
-        <div className="planner-toolbar">
+        <div className="source-toolbar">
           <input
             className="search"
             placeholder="Search collections…"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-          <span className="muted planner-meta">
+          <span className="muted source-meta">
             {collections.length === 0
               ? "loading collections…"
               : `${visible.length}/${collections.length} collections · whatsonzwift.com`}
@@ -128,7 +128,7 @@ export default function WozTab() {
 
   return (
     <div>
-      <div className="planner-toolbar">
+      <div className="source-toolbar">
         <button
           className="ghost back"
           onClick={() => useStore.setState({ wozCollection: null, wozWorkouts: [], wozStatus: "idle" })}
@@ -142,7 +142,7 @@ export default function WozTab() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <span className="muted planner-meta">
+        <span className="muted source-meta">
           {status === "loading" ? "loading…" : `${visible.length}/${workouts.length}`}
         </span>
         <button onClick={() => openCollection(selected, true)}>Sync</button>

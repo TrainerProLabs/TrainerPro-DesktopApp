@@ -49,14 +49,17 @@ Zwift `Nx` line, with two or more reps becomes a WorkoutSpec repeat unless a
 text event falls in only some of its reps; then, and for workouts imported
 before repeats were kept, its steps stay flat.
 
-Opt-in WorkoutPlanner and What's on Zwift libraries have separate tabs and
-normalize workouts to WorkoutSpec. Repeated launches reuse an active catalog entry
+The opt-in What's on Zwift library has its own tab and normalizes workouts to
+WorkoutSpec. Repeated launches reuse an active catalog entry
 by source and workout reference, refreshing its content while preserving its ID.
 Identical content from different sources or references remains separate. Provider-
 scheduled entries are excluded. What's on Zwift uses each workout's source URL,
 so collection reordering does not change workout identity. Existing positional
 cache entries require an online refresh; previously saved library entries remain
 unchanged. Cached content can remain available offline.
+Upgrading removes the retired WorkoutPlanner library's settings, credentials, and
+cache; workouts already ridden from it remain in the Library as editable local
+copies.
 Build supports steady intervals, ramps, free ride, and repetitions, with
 validation, duration, graph, and estimated metrics before saving. Detail and
 Build show relative targets with watts resolved from current FTP.
@@ -212,8 +215,7 @@ Settings manages FTP, weight, distance recording, FIT export, voice, libraries,
 and provider connections. [Integrations](integrations.md) defines account setup,
 inbound Garmin and Harness schedules, Garmin and Harness sign-in, manual Garmin
 uploads, and disconnect behavior.
-The builder never publishes calendars. [WorkoutPlanner](feature-workoutplanner.md)
-remains a separate optional library configured with a URL and optional Basic Auth.
+The builder never publishes calendars.
 
 ## Failure behavior
 

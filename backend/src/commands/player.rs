@@ -48,7 +48,7 @@ pub async fn load_workout<Rt: Runtime>(
     load_workout_into_player(app, &state, &id, scheduled_workout_id.as_deref()).await
 }
 
-/// Shared definition-to-player flow, also used after Planner and WOZ import.
+/// Shared definition-to-player flow, also used after WOZ import.
 pub async fn load_workout_into_player<Rt: Runtime>(
     app: AppHandle<Rt>,
     state: &State<'_, AppState>,
