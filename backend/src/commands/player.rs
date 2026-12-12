@@ -1,7 +1,7 @@
 //! Player IPC commands and the shared load-into-player flow.
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Runtime, State};
 use tp_core::model::ExecutableWorkout;
 
 use crate::app_error::AppError;
@@ -39,8 +39,8 @@ fn profile_for_session(
 }
 
 #[tauri::command]
-pub async fn load_workout(
-    app: AppHandle,
+pub async fn load_workout<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: State<'_, AppState>,
     id: String,
     scheduled_workout_id: Option<String>,
@@ -49,8 +49,8 @@ pub async fn load_workout(
 }
 
 /// Shared definition-to-player flow, also used after Planner and WOZ import.
-pub async fn load_workout_into_player(
-    app: AppHandle,
+pub async fn load_workout_into_player<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: &State<'_, AppState>,
     id: &str,
     scheduled_workout_id: Option<&str>,

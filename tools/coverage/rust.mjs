@@ -10,7 +10,7 @@ import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const RUST_LINE_FLOOR_PERCENT = 81;
+const RUST_LINE_FLOOR_PERCENT = 87;
 
 // BLE drivers that only run against physical hardware. They remain a manual
 // gate (docs/ROADMAP.md) and are excluded rather than tested through mocks of

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, Runtime};
 use tracing::warn;
 
 #[cfg(feature = "simulator")]
@@ -168,7 +168,12 @@ fn status_str(status: DeviceStatus) -> String {
     }
 }
 
-fn emit_device_status(app: &AppHandle, role: Role, status: DeviceStatus, name: Option<String>) {
+fn emit_device_status<Rt: Runtime>(
+    app: &AppHandle<Rt>,
+    role: Role,
+    status: DeviceStatus,
+    name: Option<String>,
+) {
     let _ = app.emit(
         "device_status",
         DeviceStatusPayload {
@@ -202,7 +207,7 @@ impl DeviceHub {
 
     /// Start the application event bridges once. Their subscriptions remain
     /// valid while the owners replace connections underneath them.
-    pub fn start_event_forwarders(&self, app: AppHandle) {
+    pub fn start_event_forwarders<Rt: Runtime>(&self, app: AppHandle<Rt>) {
         spawn_controller_forwarder(app.clone(), self.controller.clone());
         spawn_trainer_state_forwarder(app.clone(), self.trainer.clone());
         spawn_heart_rate_state_forwarder(app.clone(), self.heart_rate_monitor.clone());
@@ -211,7 +216,7 @@ impl DeviceHub {
     }
 
     /// One time-boxed scan discovers trainer and heart-rate advertisements.
-    pub async fn scan(&self, app: AppHandle) -> Result<(), BleError> {
+    pub async fn scan<Rt: Runtime>(&self, app: AppHandle<Rt>) -> Result<(), BleError> {
         #[cfg(feature = "simulator")]
         {
             let simulators = [
@@ -314,7 +319,7 @@ impl DeviceHub {
     }
 }
 
-fn spawn_controller_forwarder(app: AppHandle, controller: Controller) {
+fn spawn_controller_forwarder<Rt: Runtime>(app: AppHandle<Rt>, controller: Controller) {
     let mut status = controller.subscribe_state();
     let mut inputs = controller.subscribe_inputs();
     tauri::async_runtime::spawn(async move {
@@ -341,7 +346,7 @@ fn spawn_controller_forwarder(app: AppHandle, controller: Controller) {
     });
 }
 
-fn spawn_trainer_state_forwarder(app: AppHandle, trainer: Trainer) {
+fn spawn_trainer_state_forwarder<Rt: Runtime>(app: AppHandle<Rt>, trainer: Trainer) {
     let mut state_rx = trainer.subscribe_state();
     tauri::async_runtime::spawn(async move {
         while state_rx.changed().await.is_ok() {
@@ -360,7 +365,7 @@ fn spawn_trainer_state_forwarder(app: AppHandle, trainer: Trainer) {
     });
 }
 
-fn spawn_heart_rate_state_forwarder(app: AppHandle, monitor: HeartRateMonitor) {
+fn spawn_heart_rate_state_forwarder<Rt: Runtime>(app: AppHandle<Rt>, monitor: HeartRateMonitor) {
     let mut state_rx = monitor.subscribe_state();
     tauri::async_runtime::spawn(async move {
         while state_rx.changed().await.is_ok() {
@@ -380,7 +385,7 @@ fn spawn_heart_rate_state_forwarder(app: AppHandle, monitor: HeartRateMonitor) {
 }
 
 /// Latest trainer measurement for the Devices screen, sampled at 1 Hz.
-fn spawn_trainer_measurement_forwarder(app: AppHandle, trainer: Trainer) {
+fn spawn_trainer_measurement_forwarder<Rt: Runtime>(app: AppHandle<Rt>, trainer: Trainer) {
     let mut measurements = trainer.subscribe_measurements();
     let state = trainer.subscribe_state();
     tauri::async_runtime::spawn(async move {
@@ -410,7 +415,10 @@ fn spawn_trainer_measurement_forwarder(app: AppHandle, trainer: Trainer) {
     });
 }
 
-fn spawn_heart_rate_measurement_forwarder(app: AppHandle, monitor: HeartRateMonitor) {
+fn spawn_heart_rate_measurement_forwarder<Rt: Runtime>(
+    app: AppHandle<Rt>,
+    monitor: HeartRateMonitor,
+) {
     let mut measurements = monitor.subscribe_measurements();
     let state = monitor.subscribe_state();
     tauri::async_runtime::spawn(async move {
@@ -434,7 +442,7 @@ fn spawn_heart_rate_measurement_forwarder(app: AppHandle, monitor: HeartRateMoni
 /// Discover both saved physical devices in one scan. Hand each role to its
 /// owner as soon as it appears so setup can start while discovery continues.
 /// Missing devices retry privately.
-pub fn spawn_startup_reconnect(app: AppHandle) {
+pub fn spawn_startup_reconnect<Rt: Runtime>(app: AppHandle<Rt>) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(std::time::Duration::from_millis(STARTUP_RECONNECT_DELAY_MS)).await;
         let state = app.state::<AppState>();

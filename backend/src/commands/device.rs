@@ -2,7 +2,7 @@
 
 use crate::controller::ControllerSource;
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager, State};
+use tauri::{AppHandle, Emitter, Manager, Runtime, State};
 use tp_ble::Role;
 #[cfg(not(feature = "simulator"))]
 use tp_ble::{SimHrm, SimTrainer};
@@ -34,7 +34,7 @@ fn role_from(s: &str) -> R<Role> {
 }
 
 #[tauri::command]
-pub async fn start_scan(app: AppHandle, state: State<'_, AppState>) -> R<()> {
+pub async fn start_scan<Rt: Runtime>(app: AppHandle<Rt>, state: State<'_, AppState>) -> R<()> {
     let app2 = app.clone();
     tokio::spawn(async move {
         let state = app2.state::<AppState>();

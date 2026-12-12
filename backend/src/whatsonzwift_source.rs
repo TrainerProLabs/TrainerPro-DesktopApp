@@ -6,7 +6,7 @@
 //! pipeline. Source workout paths identify cached entries across refreshes.
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
 use tp_core::model::{ExecutableWorkout, PowerTarget, RepeatBlock, WorkoutSegment};
@@ -498,8 +498,8 @@ pub async fn woz_workouts(
 }
 
 #[tauri::command]
-pub async fn woz_ride(
-    app: AppHandle,
+pub async fn woz_ride<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: State<'_, AppState>,
     collection: String,
     workout_ref: String,
@@ -535,7 +535,10 @@ pub async fn woz_ride(
 
 /// Attribution / browse-out: open the collection on whatsonzwift.com.
 #[tauri::command]
-pub async fn woz_open_page(app: AppHandle, collection: String) -> Result<(), AppError> {
+pub async fn woz_open_page<Rt: Runtime>(
+    app: AppHandle<Rt>,
+    collection: String,
+) -> Result<(), AppError> {
     app.opener()
         .open_url(format!("{BASE}/workouts/{collection}"), None::<String>)
         .map_err(|e| AppError::new("io", e.to_string()))

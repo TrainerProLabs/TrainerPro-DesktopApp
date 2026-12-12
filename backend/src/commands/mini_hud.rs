@@ -9,7 +9,9 @@
 
 #[cfg(target_os = "macos")]
 use tauri::RunEvent;
-use tauri::{AppHandle, LogicalSize, Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{
+    AppHandle, LogicalSize, Manager, Runtime, WebviewUrl, WebviewWindowBuilder, WindowEvent,
+};
 
 use crate::app_error::AppError;
 
@@ -46,7 +48,7 @@ fn window_error(e: tauri::Error) -> AppError {
 /// HUD takes over controller pause/resume while the main window is hidden;
 /// voice capture stays with the main window and is unavailable meanwhile.
 #[tauri::command]
-pub async fn open_mini_hud(app: AppHandle) -> R<()> {
+pub async fn open_mini_hud<Rt: Runtime>(app: AppHandle<Rt>) -> R<()> {
     match app.get_webview_window(HUD_WINDOW_LABEL) {
         Some(hud) => {
             hud.show().map_err(window_error)?;
@@ -91,7 +93,7 @@ pub async fn open_mini_hud(app: AppHandle) -> R<()> {
 
 /// Close the HUD and bring the main window back.
 #[tauri::command]
-pub async fn close_mini_hud(app: AppHandle) -> R<()> {
+pub async fn close_mini_hud<Rt: Runtime>(app: AppHandle<Rt>) -> R<()> {
     if let Some(hud) = app.get_webview_window(HUD_WINDOW_LABEL) {
         hud.close().map_err(window_error)?;
     }
@@ -102,7 +104,7 @@ pub async fn close_mini_hud(app: AppHandle) -> R<()> {
 /// Hide the HUD without bringing the main window back: the rider wants
 /// TrainerPro out of the way entirely. The Dock icon restores the app.
 #[tauri::command]
-pub async fn hide_mini_hud(app: AppHandle) -> R<()> {
+pub async fn hide_mini_hud<Rt: Runtime>(app: AppHandle<Rt>) -> R<()> {
     if let Some(hud) = app.get_webview_window(HUD_WINDOW_LABEL) {
         hud.hide().map_err(window_error)?;
     }
@@ -114,8 +116,8 @@ pub async fn hide_mini_hud(app: AppHandle) -> R<()> {
 /// paints the strip and those, so it grows downward and the strip stays
 /// where the rider parked it.
 #[tauri::command]
-pub async fn set_mini_hud_layout(
-    app: AppHandle,
+pub async fn set_mini_hud_layout<Rt: Runtime>(
+    app: AppHandle<Rt>,
     control_bar_visible: bool,
     caption_visible: bool,
 ) -> R<()> {
@@ -136,7 +138,7 @@ pub async fn set_mini_hud_layout(
 /// Keep the two windows one app; wire this at startup. Closing the main
 /// window takes the HUD with it, and the main window coming back by any
 /// route (Dock thumbnail, Mission Control) dismisses the HUD.
-pub fn couple_windows(app: &AppHandle) {
+pub fn couple_windows<Rt: Runtime>(app: &AppHandle<Rt>) {
     let Some(main) = app.get_webview_window(MAIN_WINDOW_LABEL) else {
         return;
     };
@@ -151,7 +153,7 @@ pub fn couple_windows(app: &AppHandle) {
 /// the HUD dismissed, whether the HUD was showing or hidden. `Reopen` exists
 /// only on macOS.
 #[cfg(target_os = "macos")]
-pub fn on_run_event(app: &AppHandle, event: &RunEvent) {
+pub fn on_run_event<Rt: Runtime>(app: &AppHandle<Rt>, event: &RunEvent) {
     if let RunEvent::Reopen { .. } = event {
         if app.get_webview_window(HUD_WINDOW_LABEL).is_some() {
             close_hud(app);
@@ -160,13 +162,13 @@ pub fn on_run_event(app: &AppHandle, event: &RunEvent) {
     }
 }
 
-fn close_hud(app: &AppHandle) {
+fn close_hud<Rt: Runtime>(app: &AppHandle<Rt>) {
     if let Some(hud) = app.get_webview_window(HUD_WINDOW_LABEL) {
         let _ = hud.close();
     }
 }
 
-fn show_main_window(app: &AppHandle) {
+fn show_main_window<Rt: Runtime>(app: &AppHandle<Rt>) {
     if let Some(main) = app.get_webview_window(MAIN_WINDOW_LABEL) {
         let _ = main.unminimize();
         let _ = main.show();
@@ -176,7 +178,7 @@ fn show_main_window(app: &AppHandle) {
 
 /// Logical position that parks the HUD in the primary screen's top-right
 /// corner; `None` leaves the placement to the window manager.
-fn top_right_position(app: &AppHandle) -> Option<(f64, f64)> {
+fn top_right_position<Rt: Runtime>(app: &AppHandle<Rt>) -> Option<(f64, f64)> {
     let monitor = app.primary_monitor().ok().flatten()?;
     let scale = monitor.scale_factor();
     let size = monitor.size().to_logical::<f64>(scale);
