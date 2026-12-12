@@ -155,6 +155,29 @@ export interface ActivitySummary {
   activity_segments: ActivitySegmentRow[];
 }
 
+/** What was ridden, on the ride's own clock: pauses take no time, and skipped
+    workout segments are absent. */
+export interface ActivityRecording {
+  /** FTP the ride was executed against. */
+  ftp_w: number;
+  average_cadence_rpm: number | null;
+  segments: RecordedSegment[];
+  samples: RecordedSample[];
+}
+
+export interface RecordedSegment {
+  timer_start_s: number;
+  timer_duration_s: number;
+}
+
+export interface RecordedSample {
+  timer_s: number;
+  power_w: number | null;
+  /** Prescribed power. Null where nothing was prescribed. */
+  target_power_w: number | null;
+  heart_rate_bpm: number | null;
+}
+
 export interface ActivityRow {
   id: string;
   scheduled_workout_id: string | null;
@@ -413,6 +436,9 @@ export const ipc = {
   deleteActivity: (id: string) => invoke<void>("delete_activity", { id }),
   saveFitAs: (id: string, destPath: string) => invoke<void>("save_fit_as", { id, destPath }),
   revealFit: (id: string) => invoke<void>("reveal_fit", { id }),
+  getActivityRecording: (id: string) => invoke<ActivityRecording>("get_activity_recording", { id }),
+  saveRideImage: (destPath: string, pngBase64: string) =>
+    invoke<void>("save_ride_image", { destPath, pngBase64 }),
 
   sourceTest: (id: string, values: Record<string, string>) =>
     invoke<{ ok: boolean; detail: string }>("source_test", { id, values }),

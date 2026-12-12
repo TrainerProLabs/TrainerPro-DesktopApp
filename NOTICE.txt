@@ -79,3 +79,14 @@ MIT license. The English streaming tokenizer is part of the MIT-licensed
 Moonshine model. The EmbeddingGemma tokenizer is part of the EmbeddingGemma
 distribution and is subject to the Gemma Terms of Use above. TrainerPro does
 not ship the SentencePiece software library.
+
+Archivo
+-------
+
+Saved ride images are set in the Archivo typeface, distributed unmodified
+under the SIL Open Font License 1.1. The license is included in
+legal/OFL_1.1_ARCHIVO.txt.
+
+Copyright 2020 The Archivo Project Authors
+
+Upstream source: github.com/Omnibus-Type/Archivo

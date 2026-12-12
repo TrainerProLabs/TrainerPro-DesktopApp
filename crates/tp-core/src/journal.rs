@@ -94,6 +94,19 @@ pub struct SessionRecording {
     pub events: Vec<SessionEvent>,
 }
 
+impl SessionRecording {
+    /// Ridden time at a journal timestamp: milliseconds since the start event
+    /// with pauses excluded. The clock stands still inside a pause.
+    pub fn timer_ms_at(&self, t_ms: u64) -> u64 {
+        let start = session_start_ms(&self.events);
+        let paused_ms: u64 = pause_spans(&self.events, t_ms)
+            .iter()
+            .map(|&(from, to)| to.min(t_ms).saturating_sub(from))
+            .sum();
+        t_ms.saturating_sub(start).saturating_sub(paused_ms)
+    }
+}
+
 /// A recorded portion of the ride between workout-segment boundaries.
 /// Revisiting a workout segment can produce another activity segment; zero-length
 /// boundaries produce none. FIT exports each activity segment as a lap.
@@ -261,14 +274,41 @@ pub fn replay<R: io::BufRead>(mut reader: R) -> Result<SessionRecording, Journal
     })
 }
 
-/// Compute activity segments from replayed data (see `ActivitySegment` doc for boundary rules).
-pub fn compute_activity_segments(data: &SessionRecording) -> Vec<ActivitySegment> {
-    let start = data
-        .events
+fn session_start_ms(events: &[SessionEvent]) -> u64 {
+    events
         .iter()
         .find(|e| e.kind == SessionEventKind::Start)
-        .map(|e| e.t_ms)
-        .unwrap_or(0);
+        .map_or(0, |e| e.t_ms)
+}
+
+/// Pause→resume spans in order; an unpaired Pause extends to `open_end_ms`.
+fn pause_spans(events: &[SessionEvent], open_end_ms: u64) -> Vec<(u64, u64)> {
+    let mut spans: Vec<(u64, u64)> = Vec::new();
+    let mut open_pause: Option<u64> = None;
+    for e in events {
+        match e.kind {
+            SessionEventKind::Pause => {
+                if open_pause.is_none() {
+                    open_pause = Some(e.t_ms);
+                }
+            }
+            SessionEventKind::Resume => {
+                if let Some(p) = open_pause.take() {
+                    spans.push((p, e.t_ms.max(p)));
+                }
+            }
+            _ => {}
+        }
+    }
+    if let Some(p) = open_pause {
+        spans.push((p, open_end_ms.max(p)));
+    }
+    spans
+}
+
+/// Compute activity segments from replayed data (see `ActivitySegment` doc for boundary rules).
+pub fn compute_activity_segments(data: &SessionRecording) -> Vec<ActivitySegment> {
+    let start = session_start_ms(&data.events);
     let end_event = data
         .events
         .iter()
@@ -303,27 +343,7 @@ pub fn compute_activity_segments(data: &SessionRecording) -> Vec<ActivitySegment
     boundaries.dedup();
     boundaries.push(session_end);
 
-    // Pause→resume intervals; an unpaired Pause extends to session end.
-    let mut pauses: Vec<(u64, u64)> = Vec::new();
-    let mut open_pause: Option<u64> = None;
-    for e in &data.events {
-        match e.kind {
-            SessionEventKind::Pause => {
-                if open_pause.is_none() {
-                    open_pause = Some(e.t_ms);
-                }
-            }
-            SessionEventKind::Resume => {
-                if let Some(p) = open_pause.take() {
-                    pauses.push((p, e.t_ms.max(p)));
-                }
-            }
-            _ => {}
-        }
-    }
-    if let Some(p) = open_pause {
-        pauses.push((p, session_end.max(p)));
-    }
+    let pauses = pause_spans(&data.events, session_end);
 
     let activity_segment_count = boundaries.len() - 1;
     let mut activity_segments = Vec::new();

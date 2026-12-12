@@ -92,3 +92,39 @@ fn activity_segments_summarize_work_normalized_power_and_cadence() {
     assert_eq!(last.average_cadence_rpm, Some(100), "present samples only");
     assert_eq!(last.max_cadence_rpm, Some(100));
 }
+
+#[test]
+fn timer_clock_stands_still_while_paused_and_matches_segment_timers() {
+    // Ridden 0–10 s, paused 10–40 s, ridden 40–50 s, then paused for good.
+    let journal = concat!(
+        "{\"h\":{\"workout_session_id\":\"ride\",\"workout_definition_id\":\"workout\",",
+        "\"workout_definition_snapshot_json\":\"{}\",\"started_unix_ms\":1700000000000,",
+        "\"workout_name\":\"Test\",\"ftp_w\":250,\"weight_kg\":75.0,\"app_ver\":\"0.1.0\"}}\n",
+        "{\"e\":{\"t_ms\":0,\"kind\":\"start\"}}\n",
+        "{\"e\":{\"t_ms\":10000,\"kind\":\"pause\"}}\n",
+        "{\"e\":{\"t_ms\":40000,\"kind\":\"resume\"}}\n",
+        "{\"e\":{\"t_ms\":45000,\"kind\":\"workout_segment_end\",\"segment_index\":0}}\n",
+        "{\"e\":{\"t_ms\":50000,\"kind\":\"pause\"}}\n",
+        "{\"e\":{\"t_ms\":90000,\"kind\":\"end\"}}\n",
+    );
+    let recording = replay(journal.as_bytes()).unwrap();
+
+    for (t_ms, timer_ms) in [
+        (0, 0),
+        (9_000, 9_000),
+        (10_000, 10_000),
+        (25_000, 10_000),
+        (40_000, 10_000),
+        (45_000, 15_000),
+        (70_000, 20_000),
+        (90_000, 20_000),
+    ] {
+        assert_eq!(recording.timer_ms_at(t_ms), timer_ms, "at {t_ms} ms");
+    }
+    for segment in compute_activity_segments(&recording) {
+        assert_eq!(
+            recording.timer_ms_at(segment.end_ms) - recording.timer_ms_at(segment.start_ms),
+            segment.timer_ms
+        );
+    }
+}

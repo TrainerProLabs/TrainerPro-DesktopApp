@@ -16,7 +16,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { RideTracePoint, WorkoutSegmentRow, fmtDuration } from "../ipc";
-import { zoneColor } from "../zones";
+import { OPEN_BLOCK_NOMINAL_PCT, powerAxisMaxPct, zoneColor } from "../zones";
 
 interface Props {
   graph: [number, number][];
@@ -43,9 +43,6 @@ interface Props {
 
 /** Watt spacing of the scale labels. */
 const GRID_STEP_W = 100;
-/** Height of an open (no-target) block. It is a placeholder for time, not a
-    target: the hatch and dashed outline say so, and it never joins `maxPct`. */
-const OPEN_BLOCK_NOMINAL_PCT = 60;
 /** Bottom of the rpm scale. Targets below it sit on the edge. */
 const CADENCE_AXIS_MIN_RPM = 40;
 /** Top of the rpm scale unless a target needs more room. */
@@ -208,7 +205,7 @@ export default function WorkoutGraph({
   const [menu, setMenu] = useState<MenuState | null>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
-  const maxPct = Math.max(130, ...graph.map(([, p]) => p)) * 1.05;
+  const maxPct = powerAxisMaxPct(graph.map(([, p]) => p));
   const x = (t: number) => (t / Math.max(durationS, 1)) * W;
   const y = (p: number) => height - (p / maxPct) * height;
 
