@@ -1,0 +1,69 @@
+# Pull-request checks: formatting, Rust and frontend tests, the frontend
+# build, and the backend user-state scenarios in backend/tests/scenario_*.rs.
+#
+# Scenarios replace Garmin, Harness and the OS keychain with loopback stubs
+# and an in-memory vault, so no step needs secrets or provider access.
+# macOS only for now: releases target macOS and Windows, and Linux is
+# unsupported (see release.yml).
+
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+
+      - name: Cache Rust build
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: .
+
+      # The frontend tests use the global `navigator`, which Node provides from 21.
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install frontend deps
+        run: npm ci
+
+      - name: Check Rust formatting
+        run: cargo fmt --all -- --check
+
+      - name: Frontend tests
+        run: npm run test:frontend
+
+      # Before cargo: tauri::generate_context! embeds ../dist, which is gitignored.
+      - name: Frontend build
+        run: npm run build
+
+      # tauri-build requires the bundled voice-model resource directories to
+      # exist. No Rust test reads the models, so empty directories stand in for
+      # the pinned download that packaged builds fetch (npm run voice:models).
+      - name: Stand in for bundled voice models
+        run: mkdir -p voice-models/moonshine-small-streaming-en voice-models/embeddinggemma-300m
+
+      - name: Rust tests
+        run: cargo test --workspace
+
+      - name: Rust tests with simulated devices
+        run: cargo test -p tp-app --features simulator

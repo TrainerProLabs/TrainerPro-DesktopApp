@@ -6,7 +6,7 @@ fixes and documentation corrections can go directly to a pull request.
 
 ## Development setup
 
-Install stable Rust, Node 20+, and the platform build tools. Then run:
+Install stable Rust, Node 22+, and the platform build tools. Then run:
 
 ```bash
 npm install
@@ -41,6 +41,12 @@ frontend behavior. For changes spanning Rust and TypeScript, finish with:
 cargo test --workspace
 npm run build
 ```
+
+Pull requests and pushes to `main` run these checks in
+[CI](.github/workflows/ci.yml) on macOS. The backend scenarios in
+`backend/tests/scenario_*.rs` drive the real commands through each provider
+state, with loopback stubs serving `testdata/providers/` in place of Garmin and
+Harness.
 
 Run `cargo fmt --all -- --check` before and after Rust edits. If the baseline
 fails in unrelated files, fix only formatting introduced by your change. Before

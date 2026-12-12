@@ -37,3 +37,7 @@ keyring = { version = "3.6", features = ["apple-native", "windows-native"] }
 chrono = "0.4"
 chrono-tz = "0.10"
 iana-time-zone = "0.1"
+
+[dev-dependencies]
+# Scenario tests drive the real commands on Tauri's mock runtime.
+tauri = { version = "2", features = ["test"] }

@@ -84,7 +84,7 @@ pub async fn disconnect(
 
 pub async fn upload(state: &AppState, connection_id: &str, fit: Vec<u8>) -> R<String> {
     tp_integrations::garmin::validate_fit(&fit).map_err(api_error)?;
-    let client = GarminClient::new().map_err(api_error)?;
+    let client = GarminClient::with_endpoints(&state.garmin_endpoints).map_err(api_error)?;
     let tokens = fresh_tokens(state, connection_id, &client).await?;
     let remote_activity_id = match client.upload(&tokens, fit, FIT_UPLOAD_FILENAME).await {
         Ok(id) => id,
@@ -108,7 +108,7 @@ pub async fn describe(
     name: &str,
     description: &str,
 ) -> R<()> {
-    let client = GarminClient::new().map_err(api_error)?;
+    let client = GarminClient::with_endpoints(&state.garmin_endpoints).map_err(api_error)?;
     let tokens = fresh_tokens(state, connection_id, &client).await?;
     client
         .describe_activity(&tokens, remote_activity_id, name, description)
@@ -158,7 +158,7 @@ pub async fn refresh(
             .ok_or_else(|| AppError::new("garmin_date_range", "Invalid Garmin schedule date."))?;
         let newest = crate::local_date::shift(&today, SYNC_LOOKAHEAD_DAYS)
             .ok_or_else(|| AppError::new("garmin_date_range", "Invalid Garmin schedule date."))?;
-        let client = GarminClient::new().map_err(api_error)?;
+        let client = GarminClient::with_endpoints(&state.garmin_endpoints).map_err(api_error)?;
         let tokens = fresh_tokens(state, &connection.id, &client).await?;
         let events = crate::garmin_sync::fetch_calendar_window(&client, &tokens, &oldest, &newest)
             .await

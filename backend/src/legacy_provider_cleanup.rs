@@ -3,11 +3,11 @@
 use std::sync::Mutex;
 
 use rusqlite::Connection;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, Manager, Runtime};
 
 use crate::{app_state::AppState, database::legacy_provider_cleanup as pending};
 
-pub fn spawn(app: AppHandle) {
+pub fn spawn<R: Runtime>(app: AppHandle<R>) {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         if cleanup(&state.db, &state.credential_service).is_err() {
