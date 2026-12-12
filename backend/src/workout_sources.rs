@@ -4,7 +4,7 @@
 //! WorkoutPlanner server, whatsonzwift.com, or future connectors. Sources
 //! normalize into WorkoutSpec, then share provenance and player-loading behavior.
 
-use tauri::{AppHandle, Emitter, State};
+use tauri::{AppHandle, Emitter, Runtime, State};
 use tp_core::workout_spec::WorkoutSpec;
 
 use crate::app_error::AppError;
@@ -14,8 +14,8 @@ use crate::database::workout_definitions as definition_db;
 use crate::player_runtime::PlayerState;
 
 /// ZWO boundary payload → WorkoutSpec → catalog entry → loaded player.
-pub async fn ride_from_zwo(
-    app: AppHandle,
+pub async fn ride_from_zwo<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: &State<'_, AppState>,
     zwo: &str,
     origin: &str,
@@ -36,8 +36,8 @@ pub async fn ride_from_zwo(
 }
 
 /// Already-normalized WorkoutSpec → catalog entry → loaded player.
-pub async fn ride_from_definition(
-    app: AppHandle,
+pub async fn ride_from_definition<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: &State<'_, AppState>,
     definition: &WorkoutSpec,
     origin: &str,
@@ -56,8 +56,8 @@ pub async fn ride_from_definition(
     .await
 }
 
-async fn save_and_load(
-    app: AppHandle,
+async fn save_and_load<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: &State<'_, AppState>,
     definition: &WorkoutSpec,
     warnings: Vec<String>,

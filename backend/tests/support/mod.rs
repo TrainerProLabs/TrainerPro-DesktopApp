@@ -7,16 +7,19 @@
 
 pub mod http;
 pub mod providers;
+#[cfg(feature = "simulator")]
+pub mod ride;
 pub mod vault;
 
 use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use tauri::ipc::{CallbackFn, InvokeBody};
 use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime, INVOKE_KEY};
 use tauri::webview::InvokeRequest;
-use tauri::{App, WebviewWindow, WebviewWindowBuilder};
+use tauri::{App, Listener, WebviewWindow, WebviewWindowBuilder};
 use tp_app::AppEnvironment;
 use tp_integrations::garmin::GarminEndpoints;
 
@@ -72,23 +75,14 @@ impl Profile {
     }
 
     pub fn launch(&self, origins: &Origins) -> Launched {
-        let app = mock_builder()
-            .invoke_handler(tauri::generate_handler![
-                tp_app::commands::providers::list_provider_connections,
-                tp_app::commands::providers::refresh_provider_plans,
-                tp_app::commands::providers::disconnect_provider,
-                tp_app::commands::providers::upload_activity,
-                tp_app::commands::next_up::list_next_up,
-                tp_app::commands::settings::get_settings,
-                tp_app::commands::activity_history::list_activities,
-            ])
+        let app = tp_app::register(mock_builder())
             .build(mock_context(noop_assets()))
             .expect("build mock application");
         tp_app::manage_state(app.handle(), self.environment(origins)).expect("manage state");
         let webview = WebviewWindowBuilder::new(&app, "main", Default::default())
             .build()
             .expect("build mock webview");
-        Launched { _app: app, webview }
+        Launched { app, webview }
     }
 
     /// A second connection to the application's database, for seeding and
@@ -214,7 +208,7 @@ pub fn harness_tokens(origin: &str) -> Value {
 }
 
 pub struct Launched {
-    _app: App<MockRuntime>,
+    app: App<MockRuntime>,
     webview: WebviewWindow<MockRuntime>,
 }
 
@@ -266,6 +260,18 @@ impl Launched {
         )
     }
 
+    /// Start recording an event's payloads. Subscribe before the action whose
+    /// effect the scenario asserts, so the transition cannot be missed.
+    pub fn record_events(&self, event: &str) -> Events {
+        let payloads = Arc::new(Mutex::new(Vec::new()));
+        let sink = payloads.clone();
+        self.app.listen_any(event, move |event| {
+            let payload = serde_json::from_str(event.payload()).unwrap_or(Value::Null);
+            sink.lock().unwrap().push(payload);
+        });
+        Events(payloads)
+    }
+
     /// Names of the scheduled Next Up items, in display order.
     pub fn scheduled_names(&self) -> Vec<String> {
         self.ok("list_next_up", json!({}))
@@ -275,6 +281,20 @@ impl Launched {
             .filter(|item| item["kind"] == "scheduled")
             .map(|item| item["workout"]["name"].as_str().unwrap().to_owned())
             .collect()
+    }
+}
+
+/// Payloads of one event, in emission order.
+#[derive(Clone)]
+pub struct Events(Arc<Mutex<Vec<Value>>>);
+
+impl Events {
+    pub fn snapshot(&self) -> Vec<Value> {
+        self.0.lock().unwrap().clone()
+    }
+
+    pub fn any(&self, predicate: impl Fn(&Value) -> bool) -> bool {
+        self.0.lock().unwrap().iter().any(predicate)
     }
 }
 

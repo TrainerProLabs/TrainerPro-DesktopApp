@@ -46,7 +46,16 @@ Pull requests and pushes to `main` run these checks in
 [CI](.github/workflows/ci.yml) on macOS. The backend scenarios in
 `backend/tests/scenario_*.rs` drive the real commands through each provider
 state, with loopback stubs serving `testdata/providers/` in place of Garmin and
-Harness.
+Harness. With `--features simulator` (CI's coverage step), further scenarios
+ride short workouts on the simulated trainer and heart-rate monitor and manage
+simulated devices.
+
+CI also reports line coverage in the job summary. `npm run coverage` produces
+the same report locally (first run `rustup component add llvm-tools-preview`
+and `cargo install cargo-llvm-cov`). Rust coverage
+must stay at or above the floor in `tools/coverage/rust.mjs`, which excludes
+the hardware-only BLE drivers; raise the floor in the pull request that earns
+it. Frontend coverage is reported without a floor.
 
 Run `cargo fmt --all -- --check` before and after Rust edits. If the baseline
 fails in unrelated files, fix only formatting introduced by your change. Before

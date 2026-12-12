@@ -1,7 +1,7 @@
 //! Activity-history and FIT export IPC commands.
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
 use crate::app_error::AppError;
@@ -85,7 +85,11 @@ pub async fn save_fit_as(state: State<'_, AppState>, id: String, dest_path: Stri
 }
 
 #[tauri::command]
-pub async fn reveal_fit(app: AppHandle, state: State<'_, AppState>, id: String) -> R<()> {
+pub async fn reveal_fit<Rt: Runtime>(
+    app: AppHandle<Rt>,
+    state: State<'_, AppState>,
+    id: String,
+) -> R<()> {
     let fit: String = {
         let conn = state.db.lock().unwrap();
         activity_db::fit_path(&conn, &id)?

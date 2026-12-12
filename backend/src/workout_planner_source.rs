@@ -5,7 +5,7 @@
 
 use serde::Serialize;
 use sha2::Digest;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 
 use std::collections::HashMap;
@@ -314,8 +314,8 @@ pub async fn planner_list(state: State<'_, AppState>) -> Result<PlannerListResul
 
 /// Fetch ZWO → normalize into WorkoutSpec → tag origin → load into the player.
 #[tauri::command]
-pub async fn planner_ride(
-    app: AppHandle,
+pub async fn planner_ride<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: State<'_, AppState>,
     wid: i64,
 ) -> Result<PlayerState, AppError> {
@@ -465,8 +465,8 @@ struct StoredPreview {
 /// Open the planner's web editor for a cached workout. The URL carries
 /// title/sport/DSL query parameters because the server has no ID deep link.
 #[tauri::command]
-pub async fn planner_open_editor(
-    app: AppHandle,
+pub async fn planner_open_editor<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: State<'_, AppState>,
     wid: i64,
 ) -> Result<(), AppError> {
