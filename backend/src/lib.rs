@@ -130,6 +130,8 @@ pub fn register<Rt: Runtime>(builder: tauri::Builder<Rt>) -> tauri::Builder<Rt> 
             commands::activity_history::delete_activity,
             commands::activity_history::save_fit_as,
             commands::activity_history::reveal_fit,
+            commands::activity_history::get_activity_recording,
+            commands::activity_history::save_ride_image,
             commands::settings::get_settings,
             commands::settings::update_settings,
             logging::trace_frontend,

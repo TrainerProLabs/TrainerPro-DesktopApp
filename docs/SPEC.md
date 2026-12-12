@@ -174,10 +174,17 @@ observations in one FIT second, export keeps the latest actual observation,
 including its missing fields and matching motion point. It does not shift times
 or average values. The complete journal and summaries computed from it are retained.
 
-Summary offers Save FIT, connected Activity-destination upload, and Done, with
-no browser-import or file-reveal action. Activities shows date, workout, duration,
-power, training metrics, and available HR; it supports FIT reveal, upload, and
-deletion. A configured export directory receives an additional FIT copy.
+Summary offers Save FIT, Generate social media image, connected
+Activity-destination upload, and Done, with no browser-import or file-reveal
+action. Generate social media image saves a 1080×1350 PNG: the TrainerPro logo, the
+date, the workout name without a leading day or date, a graph, and the ride's
+totals. The graph draws the prescribed targets as the builder does, with measured
+power and heart rate as lines over them. It runs on ridden time, so skipped segments
+and pauses are absent, and it omits measurements the ride lacks.
+
+Activities shows date, workout, duration, power, training metrics, and available
+HR; it supports FIT reveal, upload, and deletion. A configured export directory
+receives an additional FIT copy.
 
 ### Estimated indoor speed and distance
 

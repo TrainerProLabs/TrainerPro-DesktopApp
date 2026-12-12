@@ -18,6 +18,7 @@ tp-core = { path = "../crates/tp-core" }
 tp-ble = { path = "../crates/tp-ble" }
 tp-integrations = { path = "../crates/tp-integrations" }
 async-trait = { workspace = true }
+base64 = "0.22"
 futures = { workspace = true }
 tauri = { version = "2", features = ["protocol-asset", "macos-private-api"] }
 tauri-plugin-dialog = "2"

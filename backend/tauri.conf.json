@@ -35,6 +35,7 @@
       "../NOTICE.txt": "NOTICE.txt",
       "../legal/GEMMA_PROHIBITED_USE_POLICY_2024-02-21.txt": "legal/GEMMA_PROHIBITED_USE_POLICY_2024-02-21.txt",
       "../legal/GEMMA_TERMS_2026-04-01.txt": "legal/GEMMA_TERMS_2026-04-01.txt",
+      "../legal/OFL_1.1_ARCHIVO.txt": "legal/OFL_1.1_ARCHIVO.txt",
       "../voice-models/moonshine-small-streaming-en/": "voice-models/moonshine-small-streaming-en/",
       "../voice-models/embeddinggemma-300m/": "voice-models/embeddinggemma-300m/"
     },

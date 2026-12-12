@@ -1,5 +1,19 @@
-// Coggan power zones as the UI colours them. Pure, so the mini HUD's view
-// model can be tested without React or Tauri.
+// Coggan power zones as the UI colours them, and the scale workouts are drawn
+// on. Pure, so the mini HUD's view model and the ride image can be tested
+// without React or Tauri.
+
+/** The power scale always reaches this, so an easy workout looks easy. */
+const POWER_AXIS_MIN_TOP_PCT = 130;
+/** Room kept above the highest target, as a share of it. */
+const POWER_AXIS_HEADROOM = 1.05;
+/** Height of an open (no-target) block. It is a placeholder for time, not a
+    target: the hatch and dashed outline say so, and it never joins the scale. */
+export const OPEN_BLOCK_NOMINAL_PCT = 60;
+
+/** Top of the power scale, in % of FTP, for the targets drawn on it. */
+export function powerAxisMaxPct(targetPcts: number[]): number {
+  return targetPcts.reduce((max, pct) => Math.max(max, pct), POWER_AXIS_MIN_TOP_PCT) * POWER_AXIS_HEADROOM;
+}
 
 /** Zone colour for a target or reading expressed as a percentage of FTP. */
 export function zoneColor(pct: number): string {

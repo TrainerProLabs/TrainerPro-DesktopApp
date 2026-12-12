@@ -24,6 +24,7 @@
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
+    "@fontsource-variable/archivo": "^5.3.1",
     "@moonshine-ai/moonshine-wasm": "file:vendor/moonshine-wasm/moonshine-ai-moonshine-wasm-0.1.5-trainerpro.singlethread.8.tgz",
     "@tauri-apps/api": "^2",
     "@tauri-apps/plugin-dialog": "^2",

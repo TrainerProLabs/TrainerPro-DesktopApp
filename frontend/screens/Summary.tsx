@@ -1,11 +1,13 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import ActivityDestinations from "../components/ActivityDestinations";
 import { save } from "@tauri-apps/plugin-dialog";
-import { fmtDuration, ipc } from "../ipc";
+import { AppError, fmtDuration, ipc } from "../ipc";
+import { renderRideImage } from "../rideImageCanvas";
 import { useStore } from "../state";
 
 export default function Summary() {
   const { summary, go, pushToast } = useStore();
+  const [savingImage, setSavingImage] = useState(false);
 
   useEffect(() => {
     void useStore.getState().refreshProviderConnections().catch((error) =>
@@ -21,10 +23,32 @@ export default function Summary() {
     );
   }
 
-  async function saveFit() {
+  function exportName(extension: string) {
     const date = new Date(summary!.started_at_unix_ms).toISOString().slice(0, 10);
+    return `TrainerPro_${summary!.workout_name.replace(/\W+/g, "_")}_${date}.${extension}`;
+  }
+
+  async function saveImage() {
+    setSavingImage(true);
+    try {
+      const dest = await save({
+        defaultPath: exportName("png"),
+        filters: [{ name: "PNG image", extensions: ["png"] }],
+      });
+      if (!dest) return;
+      const recording = await ipc.getActivityRecording(summary!.activity_id);
+      await ipc.saveRideImage(dest, await renderRideImage(summary!, recording));
+      pushToast("info", "Image saved");
+    } catch (error) {
+      pushToast("error", (error as AppError).message ?? String(error));
+    } finally {
+      setSavingImage(false);
+    }
+  }
+
+  async function saveFit() {
     const dest = await save({
-      defaultPath: `TrainerPro_${summary!.workout_name.replace(/\W+/g, "_")}_${date}.fit`,
+      defaultPath: exportName("fit"),
       filters: [{ name: "FIT activity", extensions: ["fit"] }],
     });
     if (!dest) return;
@@ -107,6 +131,9 @@ export default function Summary() {
       <div className="row gap export-row">
         <button className="primary" onClick={saveFit}>
           Save .FIT…
+        </button>
+        <button disabled={savingImage} onClick={() => void saveImage()}>
+          {savingImage ? "Generating image…" : "Generate social media image…"}
         </button>
         <ActivityDestinations activityId={summary.activity_id} />
         <button className="ghost" onClick={() => go("library")}>
