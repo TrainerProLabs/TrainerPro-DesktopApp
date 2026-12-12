@@ -43,11 +43,13 @@ jobs:
         with:
           workspaces: .
 
-      # The frontend tests use the global `navigator`, which Node provides from 21.
+      # The frontend tests need Node 21+ for the global `navigator`. Node 24
+      # merges coverage across test processes correctly; Node 22 undercounts
+      # modules that several test files load.
       - name: Install Node
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           cache: npm
 
       - name: Install frontend deps
