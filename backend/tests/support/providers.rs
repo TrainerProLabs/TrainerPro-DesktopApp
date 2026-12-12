@@ -23,6 +23,7 @@ pub const HARNESS_TOKEN_PATH: &str = "/oidc/token";
 pub const GARMIN_CYCLING_WORKOUT: u64 = 41;
 pub const GARMIN_HARNESS_DELIVERY_WORKOUT: u64 = 42;
 pub const GARMIN_HEART_RATE_WORKOUT: u64 = 43;
+pub const GARMIN_SHORT_RIDE_WORKOUT: u64 = 44;
 
 pub const GARMIN_CYCLING_NAME: &str = "Synthetic Garmin cycling";
 pub const GARMIN_HARNESS_DELIVERY_NAME: &str = "Synthetic Harness delivery";
@@ -115,6 +116,7 @@ fn garmin(request: &Request, calendar: &[GarminOccurrence]) -> Response {
                 Ok(GARMIN_CYCLING_WORKOUT) => "scheduled-cycling.json",
                 Ok(GARMIN_HARNESS_DELIVERY_WORKOUT) => "scheduled-harness-delivery.json",
                 Ok(GARMIN_HEART_RATE_WORKOUT) => "scheduled-unsupported-hr.json",
+                Ok(GARMIN_SHORT_RIDE_WORKOUT) => "scheduled-short-ride.json",
                 _ => return Response::json(NOT_FOUND, "{}"),
             };
             Response::json(OK, fixture(&format!("garmin/{name}")))

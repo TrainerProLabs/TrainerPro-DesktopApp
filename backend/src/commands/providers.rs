@@ -396,7 +396,7 @@ where
 }
 
 #[tauri::command]
-pub async fn open_activity_import(app: AppHandle, provider_id: String) -> R<()> {
+pub async fn open_activity_import<Rt: Runtime>(app: AppHandle<Rt>, provider_id: String) -> R<()> {
     let url = provider_definition(&provider_id)?
         .manual_import_url
         .ok_or_else(|| {

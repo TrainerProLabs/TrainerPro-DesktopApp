@@ -46,7 +46,9 @@ Pull requests and pushes to `main` run these checks in
 [CI](.github/workflows/ci.yml) on macOS. The backend scenarios in
 `backend/tests/scenario_*.rs` drive the real commands through each provider
 state, with loopback stubs serving `testdata/providers/` in place of Garmin and
-Harness.
+Harness. With `--features simulator` (CI's coverage step), further scenarios
+ride short workouts on the simulated trainer and heart-rate monitor and manage
+simulated devices.
 
 CI also reports line coverage in the job summary. `npm run coverage` produces
 the same report locally (first run `rustup component add llvm-tools-preview`

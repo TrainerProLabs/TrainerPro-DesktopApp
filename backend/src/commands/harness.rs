@@ -2,7 +2,7 @@
 //! validation and the per-provider guard; `tp-integrations` owns the OAuth protocol.
 
 use serde::Serialize;
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_opener::OpenerExt;
 use tokio::sync::{watch, Mutex};
 use tp_integrations::harness::{
@@ -83,8 +83,8 @@ pub enum HarnessSignInResult {
 }
 
 #[tauri::command]
-pub async fn connect_harness(
-    app: AppHandle,
+pub async fn connect_harness<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: State<'_, AppState>,
     operations: State<'_, HarnessSignInState>,
     providers: State<'_, ProviderOperations>,

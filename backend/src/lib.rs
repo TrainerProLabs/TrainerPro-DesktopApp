@@ -44,9 +44,9 @@ pub struct AppEnvironment {
     pub garmin_endpoints: GarminEndpoints,
 }
 
-/// Open the database, build the device hub, and register every managed state
-/// the commands read. Startup work that needs the real webview runtime
-/// (device event forwarding, reconnect, window coupling) stays in [`run`].
+/// Open the database, build the device hub, register every managed state the
+/// commands read, and start the device event forwarders. Startup work that
+/// needs real hardware or windows (reconnect, window coupling) stays in [`run`].
 pub fn manage_state<R: Runtime>(
     app: &AppHandle<R>,
     environment: AppEnvironment,
@@ -71,36 +71,20 @@ pub fn manage_state<R: Runtime>(
         woz_collections: std::sync::Mutex::new(None),
         woz_cache: std::sync::Mutex::new(std::collections::HashMap::new()),
     });
+    app.state::<AppState>()
+        .hub
+        .start_event_forwarders(app.clone());
     legacy_provider_cleanup::spawn(app.clone());
     Ok(())
 }
 
-pub fn run() {
-    tauri::Builder::default()
+/// Registers TrainerPro's plugins and IPC commands. The application and the
+/// backend scenario tests share it, so tests exercise the production command
+/// list.
+pub fn register<Rt: Runtime>(builder: tauri::Builder<Rt>) -> tauri::Builder<Rt> {
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .setup(|app| {
-            let data_dir = app.path().app_data_dir()?;
-            let log_dir = app.path().app_log_dir()?;
-            std::fs::create_dir_all(&data_dir)?;
-            logging::init(&log_dir)?;
-            let identifier = app.config().identifier.clone();
-            manage_state(
-                app.handle(),
-                AppEnvironment {
-                    data_dir,
-                    credential_service: format!("{identifier}.provider-credentials"),
-                    harness_origin: commands::harness::origin_for(&identifier),
-                    garmin_endpoints: GarminEndpoints::production(),
-                },
-            )?;
-            app.state::<AppState>()
-                .hub
-                .start_event_forwarders(app.handle().clone());
-            device_hub::spawn_startup_reconnect(app.handle().clone());
-            commands::mini_hud::couple_windows(app.handle());
-            Ok(())
-        })
         .invoke_handler(tauri::generate_handler![
             commands::workout::import_workout,
             commands::workout::create_workout,
@@ -159,6 +143,29 @@ pub fn run() {
             whatsonzwift_source::woz_ride,
             whatsonzwift_source::woz_open_page,
         ])
+}
+
+pub fn run() {
+    register(tauri::Builder::default())
+        .setup(|app| {
+            let data_dir = app.path().app_data_dir()?;
+            let log_dir = app.path().app_log_dir()?;
+            std::fs::create_dir_all(&data_dir)?;
+            logging::init(&log_dir)?;
+            let identifier = app.config().identifier.clone();
+            manage_state(
+                app.handle(),
+                AppEnvironment {
+                    data_dir,
+                    credential_service: format!("{identifier}.provider-credentials"),
+                    harness_origin: commands::harness::origin_for(&identifier),
+                    garmin_endpoints: GarminEndpoints::production(),
+                },
+            )?;
+            device_hub::spawn_startup_reconnect(app.handle().clone());
+            commands::mini_hud::couple_windows(app.handle());
+            Ok(())
+        })
         .build(tauri::generate_context!())
         .expect("error while building TrainerPro")
         .run(|_app, _event| {

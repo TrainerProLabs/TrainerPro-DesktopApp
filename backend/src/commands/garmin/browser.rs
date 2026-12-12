@@ -1,7 +1,7 @@
 //! Private browser lifetime and one-shot sign-in completion. No remote-page IPC.
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{AppHandle, Manager, Runtime, State, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tokio::sync::{oneshot, watch, Mutex};
 
 use super::{api_error, persist_connection, AppError, AppState, GarminClient, PROVIDER_ID, R};
@@ -81,8 +81,8 @@ fn allow_navigation(url: &tauri::Url) -> bool {
 }
 
 #[tauri::command]
-pub async fn connect_garmin(
-    app: AppHandle,
+pub async fn connect_garmin<Rt: Runtime>(
+    app: AppHandle<Rt>,
     state: State<'_, AppState>,
     operations: State<'_, GarminSignInState>,
     providers: State<'_, ProviderOperations>,

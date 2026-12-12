@@ -8,7 +8,7 @@ use std::io::BufReader;
 use std::time::{Duration, Instant};
 
 use serde::Serialize;
-use tauri::{AppHandle, Emitter, Manager};
+use tauri::{AppHandle, Emitter, Manager, Runtime as TauriRuntime};
 use tokio::sync::{mpsc, oneshot, watch};
 use tracing::{error, warn};
 
@@ -244,8 +244,8 @@ fn phase_str(p: Phase) -> &'static str {
 }
 
 /// Spawn the runtime task for a loaded workout. Trainer must be connected.
-pub async fn spawn(
-    app: AppHandle,
+pub async fn spawn<Rt: TauriRuntime>(
+    app: AppHandle<Rt>,
     workout_definition_id: String,
     scheduled_workout_id: Option<String>,
     workout_definition: WorkoutSpec,
@@ -361,8 +361,8 @@ pub async fn spawn(
     })
 }
 
-struct Runtime {
-    app: AppHandle,
+struct Runtime<Rt: TauriRuntime> {
+    app: AppHandle<Rt>,
     engine: Engine,
     trainer: Trainer,
     heart_rate_monitor: HeartRateMonitor,
@@ -408,7 +408,7 @@ struct Runtime {
     ftp_w: u16,
 }
 
-impl Runtime {
+impl<Rt: TauriRuntime> Runtime<Rt> {
     async fn run(mut self, mut command_rx: mpsc::Receiver<PlayerCommand>) {
         let mut engine_tick = tokio::time::interval(Duration::from_millis(ENGINE_TICK_MS));
         engine_tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
