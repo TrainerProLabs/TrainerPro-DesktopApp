@@ -6,7 +6,7 @@ fixes and documentation corrections can go directly to a pull request.
 
 ## Development setup
 
-Install stable Rust, Node 20+, and the platform build tools. Then run:
+Install stable Rust, Node 22+, and the platform build tools. Then run:
 
 ```bash
 npm install

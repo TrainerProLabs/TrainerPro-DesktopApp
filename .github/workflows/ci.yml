@@ -36,10 +36,11 @@ jobs:
         with:
           workspaces: .
 
+      # The frontend tests use the global `navigator`, which Node provides from 21.
       - name: Install Node
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Install frontend deps
