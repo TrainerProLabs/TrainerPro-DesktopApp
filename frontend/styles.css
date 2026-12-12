@@ -2214,6 +2214,10 @@ html.hud-window #root {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* An h:mm:ss clock is ~113px at 30px, wider than its 100px quarter of the strip. */
+.hud-value-compact {
+  font-size: 24px;
+}
 /* Direction glyphs: shape, not colour, so they never fight the zone colour. */
 .hud-guidance {
   width: 14px;
