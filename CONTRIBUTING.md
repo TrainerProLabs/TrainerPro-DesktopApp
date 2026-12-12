@@ -42,6 +42,12 @@ cargo test --workspace
 npm run build
 ```
 
+Pull requests and pushes to `main` run these checks in
+[CI](.github/workflows/ci.yml) on macOS. The backend scenarios in
+`backend/tests/scenario_*.rs` drive the real commands through each provider
+state, with loopback stubs serving `testdata/providers/` in place of Garmin and
+Harness.
+
 Run `cargo fmt --all -- --check` before and after Rust edits. If the baseline
 fails in unrelated files, fix only formatting introduced by your change. Before
 committing, inspect `git diff --check`, the changed-file list, and `git status`.
