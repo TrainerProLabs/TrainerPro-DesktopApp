@@ -19,6 +19,9 @@ export const HUD_ENDING_LEAD_S = 5;
 export const HUD_ON_TARGET_TOLERANCE = 0.05;
 /** How long the finished HUD holds the totals before the summary opens. */
 export const HUD_DONE_HOLD_S = 4;
+/** From this length the clock reads h:mm:ss, too wide for a quarter of the
+    400 px strip at the full size, so its cell turns compact. */
+const HUD_CLOCK_HOURS_FROM_S = 3600;
 /** Colours shared with the app theme (`styles.css` tokens). */
 export const HUD_COLOR_NEUTRAL = "#e6edf3";
 export const HUD_COLOR_MUTED = "#8b949e";
@@ -45,6 +48,8 @@ export interface HudCell {
   dimmed?: boolean;
   /** A red dot before the label marks a sensor fault. */
   fault?: boolean;
+  /** A smaller value, so a long one (an h:mm:ss clock) fits its cell. */
+  compact?: boolean;
 }
 
 /** The line under the cells: the interval's target, always. Its right side
@@ -307,6 +312,8 @@ export function hudView(input: HudInput): HudView {
         ? `rpm · ${cadenceTarget} target`
         : "rpm";
 
+  const intervalClockS = intervalElapsedS ?? Math.max(0, player.seg_remaining_s);
+
   const cells: HudCell[] = [
     reconnecting
       ? { value: "–", label: powerLabel, color: HUD_COLOR_MUTED, labelColor: HUD_COLOR_FAULT, fault: true }
@@ -329,8 +336,9 @@ export function hudView(input: HudInput): HudView {
       ? { value: "–", label: "hrm lost", color: HUD_COLOR_MUTED, labelColor: HUD_COLOR_FAULT, fault: true }
       : { value: dash(heartRate), label: "bpm", color: heartRate === null ? HUD_COLOR_MUTED : HUD_COLOR_NEUTRAL, dimmed: paused },
     {
-      value: fmtDuration(intervalElapsedS ?? Math.max(0, player.seg_remaining_s)),
+      value: fmtDuration(intervalClockS),
       label: intervalLabel,
+      compact: intervalClockS >= HUD_CLOCK_HOURS_FROM_S,
       color: ending ? HUD_COLOR_CHANGED : HUD_COLOR_NEUTRAL,
       labelColor: intervalLabelColor,
     },

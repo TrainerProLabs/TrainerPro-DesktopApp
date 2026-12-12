@@ -52,7 +52,7 @@ function Cell({
       data-tauri-drag-region
     >
       <span
-        className="hud-value"
+        className={`hud-value ${cell.compact ? "hud-value-compact" : ""}`}
         style={{ color: cell.color }}
         data-tauri-drag-region
       >

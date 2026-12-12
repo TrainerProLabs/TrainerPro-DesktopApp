@@ -128,6 +128,21 @@ test("clicking the clock shows interval elapsed instead of remaining", () => {
   assert.equal(unknown.cells[3].label, "interval");
 });
 
+test("an interval clock of an hour or more turns compact to fit its cell", () => {
+  const short = hudView(input({ player: player({ seg_remaining_s: 3599 }) }));
+  assert.equal(short.cells[3].value, "59:59");
+  assert.ok(!short.cells[3].compact);
+  const long = hudView(input({ player: player({ seg_remaining_s: 3900 }) }));
+  assert.equal(long.cells[3].value, "1:05:00");
+  assert.equal(long.cells[3].compact, true);
+  // Elapsed counts from the interval's length, so it turns compact on its own clock.
+  const elapsed = hudView(
+    input({ showIntervalElapsed: true, segmentDurationS: 7200, player: player({ seg_remaining_s: 3000 }) }),
+  );
+  assert.equal(elapsed.cells[3].value, "1:10:00");
+  assert.equal(elapsed.cells[3].compact, true);
+});
+
 test("the interval clock turns amber inside the last five seconds", () => {
   const v = hudView(input({ player: player({ seg_remaining_s: 4 }) }));
   assert.equal(v.cells[3].value, "0:04");
