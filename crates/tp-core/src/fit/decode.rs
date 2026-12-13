@@ -11,7 +11,7 @@ use fitparser::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const FIT_DECODER_VERSION: &str = "tp-fit-activity/7;fitparser/0.11.0";
+pub const FIT_DECODER_VERSION: &str = "tp-fit-activity/8;fitparser/0.11.0";
 const MIN_HEADER_SIZE: usize = 12;
 const CRC_HEADER_SIZE: usize = 14;
 const CRC_SIZE: usize = 2;
@@ -46,6 +46,23 @@ const USER_PROFILE_WEIGHT: u8 = 4;
 const ZONES_TARGET_FTP: u8 = 3;
 const WEIGHT_SCALE: f64 = 10.0;
 const LAP_WORKOUT_STEP_INDEX: u8 = 71;
+// device_info fields read for the sensor list; the serial number is never read.
+const DEVICE_INFO_DEVICE_TYPE: u8 = 1;
+const DEVICE_INFO_PRODUCT: u8 = 4;
+const DEVICE_INFO_SOURCE_TYPE: u8 = 25;
+const SOURCE_ANT: f64 = 0.0;
+const SOURCE_ANTPLUS: f64 = 1.0;
+const SOURCE_BLUETOOTH: f64 = 2.0;
+const SOURCE_BLUETOOTH_LOW_ENERGY: f64 = 3.0;
+const SOURCE_WIFI: f64 = 4.0;
+const SOURCE_LOCAL: f64 = 5.0;
+// device_type is dynamic: its meaning depends on source_type.
+const ANTPLUS_HEART_RATE: f64 = 120.0;
+const BLE_HEART_RATE: f64 = 1.0;
+const LOCAL_WRIST_HEART_RATE: f64 = 10.0;
+/// Manufacturers whose product field is a Garmin product number.
+const GARMIN_PRODUCT_MANUFACTURERS: [u16; 4] = [1, 13, 15, 89];
+const MAX_SENSORS: usize = 10_000;
 #[derive(Debug, thiserror::Error)]
 pub enum FitDecodeError {
     #[error("Invalid FIT framing, checksum, or message encoding")]
@@ -161,6 +178,43 @@ pub struct TimerEvent {
     pub state: TimerState,
 }
 
+/// How a device_info entry reached the recording device.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FitSensorSource {
+    Ant,
+    Antplus,
+    Bluetooth,
+    BluetoothLowEnergy,
+    Wifi,
+    /// Built into the recording device.
+    Local,
+    /// Absent or unrecognized source type.
+    Unknown,
+}
+
+/// One device_info entry as recorded. Devices write a snapshot of every
+/// connected sensor at session events, so one sensor usually appears several
+/// times. Serial numbers are not decoded.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FitSensor {
+    /// Seconds from session start; absent when the entry has no timestamp.
+    pub elapsed_seconds: Option<f64>,
+    /// 0 is the recording device itself.
+    pub device_index: Option<u8>,
+    pub source: FitSensorSource,
+    /// The device type names a heart-rate sensor for its source: ANT+ or BLE
+    /// heart rate, the built-in wrist sensor, or ANT+ heart rate in files
+    /// that omit the source type.
+    pub heart_rate: bool,
+    /// Profile manufacturer name, else its number.
+    pub manufacturer: Option<String>,
+    /// Profile product name for Garmin product numbers, else the number.
+    pub product: Option<String>,
+    /// Free text the device wrote, when present.
+    pub product_name: Option<String>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DecodedActivity {
     #[serde(default)]
@@ -176,6 +230,8 @@ pub struct DecodedActivity {
     pub records: Vec<DecodedRecord>,
     pub laps: Vec<DecodedLap>,
     pub timer_events: Vec<TimerEvent>,
+    #[serde(default)]
+    pub sensors: Vec<FitSensor>,
 }
 
 impl DecodedActivity {
@@ -210,6 +266,63 @@ fn timestamp(message: &FitDataMessage, field: u8) -> Option<u32> {
     }
 }
 
+fn text(message: &FitDataMessage, field: u8) -> Option<String> {
+    match message.fields().get(&field) {
+        Some(Value::String(v)) => {
+            let v = v.trim_matches(char::from(0)).trim();
+            (!v.is_empty()).then(|| v.to_owned())
+        }
+        _ => None,
+    }
+}
+
+fn sensor(message: &FitDataMessage, elapsed_seconds: Option<f64>) -> FitSensor {
+    use fitparser::profile::field_types::{GarminProduct, Manufacturer};
+    let source_type = number(message, DEVICE_INFO_SOURCE_TYPE);
+    let source = match source_type {
+        Some(SOURCE_ANT) => FitSensorSource::Ant,
+        Some(SOURCE_ANTPLUS) => FitSensorSource::Antplus,
+        Some(SOURCE_BLUETOOTH) => FitSensorSource::Bluetooth,
+        Some(SOURCE_BLUETOOTH_LOW_ENERGY) => FitSensorSource::BluetoothLowEnergy,
+        Some(SOURCE_WIFI) => FitSensorSource::Wifi,
+        Some(SOURCE_LOCAL) => FitSensorSource::Local,
+        _ => FitSensorSource::Unknown,
+    };
+    let device_type = number(message, DEVICE_INFO_DEVICE_TYPE);
+    let heart_rate = matches!(
+        (source_type, device_type),
+        (Some(SOURCE_ANTPLUS) | None, Some(ANTPLUS_HEART_RATE))
+            | (Some(SOURCE_BLUETOOTH_LOW_ENERGY), Some(BLE_HEART_RATE))
+            | (Some(SOURCE_LOCAL), Some(LOCAL_WRIST_HEART_RATE))
+    );
+    // Unknown profile values display as "unknown_variant_<n>"; keep the number.
+    let named = |name: String, id: u16| {
+        if name.starts_with("unknown") {
+            id.to_string()
+        } else {
+            name
+        }
+    };
+    let manufacturer_id = number(message, DEVICE_INFO_MANUFACTURER).map(|v| v as u16);
+    let product = number(message, DEVICE_INFO_PRODUCT).map(|v| {
+        let id = v as u16;
+        if manufacturer_id.is_some_and(|m| GARMIN_PRODUCT_MANUFACTURERS.contains(&m)) {
+            named(GarminProduct::from(id).to_string(), id)
+        } else {
+            id.to_string()
+        }
+    });
+    FitSensor {
+        elapsed_seconds,
+        device_index: number(message, DEVICE_INFO_DEVICE_INDEX).map(|v| v as u8),
+        source,
+        heart_rate,
+        manufacturer: manufacturer_id.map(|id| named(Manufacturer::from(id).to_string(), id)),
+        product,
+        product_name: text(message, DEVICE_INFO_PRODUCT_NAME),
+    }
+}
+
 fn summary(message: &FitDataMessage, lap: bool) -> FitSummary {
     // Lap and session messages share field numbers for timing and distance but
     // not for the remaining totals.
@@ -234,7 +347,7 @@ fn summary(message: &FitDataMessage, lap: bool) -> FitSummary {
 
 /// Decode exactly one CRC-validated FIT activity. No partial result on failure.
 /// Unknown messages are skipped; packed components, developer measurements, GPS,
-/// device identifiers and separate HR streams are not part of this activity view.
+/// serial numbers and separate HR streams are not part of this activity view.
 /// Record timestamps must increase strictly and remain within session elapsed
 /// duration plus at most two seconds of terminal excess. Equal timestamps are not
 /// merged or assigned invented subsecond offsets; terminal values never extend
@@ -292,6 +405,7 @@ pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> 
     let mut records = Vec::new();
     let mut laps = Vec::new();
     let mut events = Vec::new();
+    let mut devices = Vec::new();
     let mut base_timestamp: Option<u32> = None;
     let mut crc_seen = false;
     let mut messages = 0;
@@ -362,6 +476,12 @@ pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> 
                         records.push(message);
                     }
                     MSG_LAP => laps.push(message),
+                    MSG_DEVICE_INFO => {
+                        if devices.len() >= MAX_SENSORS {
+                            return Err(LimitExceeded);
+                        }
+                        devices.push(message);
+                    }
                     MSG_EVENT if number(&message, EVENT_EVENT) == Some(f64::from(EVENT_TIMER)) => {
                         events.push(message)
                     }
@@ -493,5 +613,9 @@ pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> 
         records,
         laps,
         timer_events,
+        sensors: devices
+            .iter()
+            .map(|message| sensor(message, timestamp(message, TIMESTAMP).map(elapsed)))
+            .collect(),
     })
 }

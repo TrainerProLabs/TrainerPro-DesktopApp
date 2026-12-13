@@ -13,8 +13,8 @@ mod profile;
 
 pub use crc::checksum;
 pub use decode::{
-    decode_activity, DecodedActivity, DecodedLap, DecodedRecord, FitDecodeError, FitSport,
-    FitSummary, TimerEvent, TimerState, FIT_DECODER_VERSION,
+    decode_activity, DecodedActivity, DecodedLap, DecodedRecord, FitDecodeError, FitSensor,
+    FitSensorSource, FitSport, FitSummary, TimerEvent, TimerState, FIT_DECODER_VERSION,
 };
 pub use encode::encode_activity;
 

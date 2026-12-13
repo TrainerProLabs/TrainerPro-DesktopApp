@@ -1,4 +1,6 @@
-use tp_core::fit::{checksum, decode_activity, FitDecodeError, FitSport, TimerState};
+use tp_core::fit::{
+    checksum, decode_activity, FitDecodeError, FitSensorSource, FitSport, TimerState,
+};
 
 const CYCLING: &[u8] = include_bytes!("../../../testdata/fit/cycling.fit");
 const RUNNING: &[u8] = include_bytes!("../../../testdata/fit/running.fit");
@@ -669,4 +671,104 @@ fn sports_outside_cycling_running_and_training_stay_unsupported() {
             "sport {sport}"
         );
     }
+}
+
+/// One device_info entry: timestamp, device index, device type, manufacturer,
+/// serial number, product, source type and an 8-byte product name.
+fn device_info(
+    elapsed: u32,
+    index: u8,
+    device_type: u8,
+    manufacturer: u16,
+    product: u16,
+    source: u8,
+    name: &[u8; 8],
+) -> Vec<u8> {
+    const SERIAL: u32 = 0xDEAD_BEEF;
+    let fit_start: u32 = 1767225600 - 631065600;
+    [
+        &[15][..],
+        &(fit_start + elapsed).to_le_bytes(),
+        &[index, device_type],
+        &manufacturer.to_le_bytes(),
+        &SERIAL.to_le_bytes(),
+        &product.to_le_bytes(),
+        &[source],
+        name,
+    ]
+    .concat()
+}
+
+#[test]
+fn device_info_entries_become_sensors_without_serial_numbers() {
+    // Local message 15: device_info with timestamp, device_index, device_type,
+    // manufacturer, serial_number, product, source_type and product_name.
+    let definition = [
+        0x4f, 0, 0, 23, 0, 8, 253, 4, 0x86, 0, 1, 0x02, 1, 1, 0x02, 2, 2, 0x84, 3, 4, 0x8c, 4, 2,
+        0x84, 25, 1, 0x00, 27, 8, 0x07,
+    ];
+    let none = [0u8; 8];
+    let entries = [
+        // ANT+ heart-rate strap: Garmin HRM-Pro.
+        device_info(2, 1, 120, 1, 3300, 1, &none),
+        // Built-in wrist sensor without manufacturer or product.
+        device_info(2, 2, 10, 0xffff, 0xffff, 5, &none),
+        // BLE heart-rate strap with an unlisted manufacturer and its own name.
+        device_info(4, 3, 1, 9999, 7, 3, b"Polar H\0"),
+        // Older file: ANT+ heart-rate type without a source type.
+        device_info(4, 4, 120, 1, 0xffff, 0xff, &none),
+        // Local device type 120 is not a heart-rate sensor.
+        device_info(4, 5, 120, 1, 3290, 5, &none),
+    ];
+    let mut message = definition.to_vec();
+    for entry in &entries {
+        message.extend(entry);
+    }
+    let activity = decode_activity(&append(CYCLING, &message)).unwrap();
+    let sensors: Vec<_> = activity
+        .sensors
+        .iter()
+        .filter(|s| s.elapsed_seconds.is_some())
+        .collect();
+    assert_eq!(sensors.len(), 5);
+
+    let strap = sensors[0];
+    assert_eq!(strap.elapsed_seconds, Some(2.0));
+    assert_eq!(strap.device_index, Some(1));
+    assert_eq!(strap.source, FitSensorSource::Antplus);
+    assert!(strap.heart_rate);
+    assert_eq!(strap.manufacturer.as_deref(), Some("garmin"));
+    assert_eq!(strap.product.as_deref(), Some("hrm_pro"));
+    assert_eq!(strap.product_name, None);
+
+    let wrist = sensors[1];
+    assert_eq!(wrist.source, FitSensorSource::Local);
+    assert!(wrist.heart_rate);
+    assert_eq!(wrist.manufacturer, None, "invalid sentinel stays unknown");
+    assert_eq!(wrist.product, None);
+
+    let ble = sensors[2];
+    assert_eq!(ble.source, FitSensorSource::BluetoothLowEnergy);
+    assert!(ble.heart_rate);
+    assert_eq!(ble.manufacturer.as_deref(), Some("9999"));
+    assert_eq!(ble.product.as_deref(), Some("7"), "not a Garmin product");
+    assert_eq!(ble.product_name.as_deref(), Some("Polar H"));
+
+    assert_eq!(sensors[3].source, FitSensorSource::Unknown);
+    assert!(sensors[3].heart_rate);
+
+    assert_eq!(sensors[4].product.as_deref(), Some("fenix6"));
+    assert!(!sensors[4].heart_rate);
+
+    let json = serde_json::to_string(&activity).unwrap();
+    assert!(!json.contains(&0xDEAD_BEEFu32.to_string()));
+}
+
+#[test]
+fn activities_saved_before_sensors_were_decoded_still_deserialize() {
+    let activity = decode_activity(CYCLING).unwrap();
+    let mut value = serde_json::to_value(&activity).unwrap();
+    value.as_object_mut().unwrap().remove("sensors");
+    let restored: tp_core::fit::DecodedActivity = serde_json::from_value(value).unwrap();
+    assert!(restored.sensors.is_empty());
 }
