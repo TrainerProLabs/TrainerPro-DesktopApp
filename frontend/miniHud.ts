@@ -19,8 +19,8 @@ export const HUD_ENDING_LEAD_S = 5;
 export const HUD_ON_TARGET_TOLERANCE = 0.05;
 /** How long the finished HUD holds the totals before the summary opens. */
 export const HUD_DONE_HOLD_S = 4;
-/** From this length the clock reads h:mm:ss, too wide for a quarter of the
-    400 px strip at the full size, so its cell turns compact. */
+/** From this length a clock reads h:mm:ss, too wide for its cell of the
+    400 px strip at the full size, so the cell turns compact. */
 const HUD_CLOCK_HOURS_FROM_S = 3600;
 /** Colours shared with the app theme (`styles.css` tokens). */
 export const HUD_COLOR_NEUTRAL = "#e6edf3";
@@ -29,6 +29,9 @@ export const HUD_COLOR_CHANGED = "#d29922"; // rider changed something
 export const HUD_COLOR_FAULT = "#f85149"; // a sensor problem
 export const HUD_COLOR_DONE = "#3fb950";
 const PERCENT_SCALE = 100;
+/** Width of a `wide` cell relative to the others: room for a compact h:mm:ss
+    in the five-cell totals, while the other cells still fit their labels. */
+const HUD_WIDE_CELL_FR = 1.5;
 
 export type HudMode = "empty" | "ready" | "riding" | "paused" | "reconnecting" | "done";
 
@@ -50,6 +53,8 @@ export interface HudCell {
   fault?: boolean;
   /** A smaller value, so a long one (an h:mm:ss clock) fits its cell. */
   compact?: boolean;
+  /** A wider column, for a value that outgrows an equal share of the strip. */
+  wide?: boolean;
 }
 
 /** The line under the cells: the interval's target, always. Its right side
@@ -191,12 +196,27 @@ function doneView(cells: HudCell[], doneHoldRemainingS: number | null): HudView 
   };
 }
 
+function rideTimeCell(rideTimeS: number): HudCell {
+  return {
+    value: fmtDuration(rideTimeS),
+    label: "ride time",
+    color: HUD_COLOR_NEUTRAL,
+    compact: rideTimeS >= HUD_CLOCK_HOURS_FROM_S,
+    wide: true,
+  };
+}
+
+/** Grid columns for a row of cells: equal shares, except the wide ones. */
+export function hudGridColumns(cells: HudCell[]): string {
+  return cells.map((cell) => `minmax(0, ${cell.wide ? HUD_WIDE_CELL_FR : 1}fr)`).join(" ");
+}
+
 /** Totals of the recorded activity. */
 function recordedCells(summary: ActivitySummary): HudCell[] {
   return [
     { value: dash(summary.average_power_w), label: "avg watts", color: HUD_COLOR_NEUTRAL },
     { value: dash(summary.normalized_power_w), label: "np", color: HUD_COLOR_NEUTRAL },
-    { value: fmtDuration(summary.timer_s), label: "ride time", color: HUD_COLOR_NEUTRAL },
+    rideTimeCell(summary.timer_s),
     { value: dash(summary.average_heart_rate_bpm), label: "avg bpm", color: HUD_COLOR_NEUTRAL },
     tssCell(summary.training_stress_score),
   ];
@@ -208,7 +228,7 @@ function finishedCells(player: PlayerState): HudCell[] {
   return [
     { value: dash(player.average_power_w), label: "avg watts", color: HUD_COLOR_NEUTRAL },
     { value: dash(player.normalized_power_w), label: "np", color: HUD_COLOR_NEUTRAL },
-    { value: fmtDuration(player.ride_s), label: "ride time", color: HUD_COLOR_NEUTRAL },
+    rideTimeCell(player.ride_s),
     tssCell(player.training_stress_score),
   ];
 }
