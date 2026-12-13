@@ -1,6 +1,6 @@
 // Workout-library provider registry — the plugin surface for the Workouts
 // screen and the Libraries screen. Each provider declares its identity, its
-// (optional) config fields, whether it has a connection test, and its tab body.
+// (optional) config fields, and its tab body.
 //
 // To add a provider: implement its backend fetch commands + tab component, then
 // append one descriptor here. No settings-schema change is needed — config is a
@@ -8,7 +8,6 @@
 // trainer-coach reuses this same descriptor shape for its own load sources.
 
 import type { ComponentType } from "react";
-import PlannerTab from "./screens/PlannerTab";
 import WozTab from "./screens/WozTab";
 
 export type FieldKind = "text" | "url" | "password";
@@ -31,8 +30,6 @@ export interface WorkoutSourceDef {
   description?: string;
   /** Config fields; empty = enable/disable only. */
   fields: SourceField[];
-  /** Whether the provider exposes a connection test (source_test). */
-  testable: boolean;
 }
 
 export const SOURCES: WorkoutSourceDef[] = [
@@ -42,7 +39,6 @@ export const SOURCES: WorkoutSourceDef[] = [
     Component: null,
     builtin: true,
     fields: [],
-    testable: false,
   },
   {
     id: "woz",
@@ -50,19 +46,6 @@ export const SOURCES: WorkoutSourceDef[] = [
     Component: WozTab,
     description: "Browse Zwift's built-in workouts (whatsonzwift).",
     fields: [],
-    testable: false,
-  },
-  {
-    id: "planner",
-    label: "WorkoutPlanner",
-    Component: PlannerTab,
-    description: "Your workouts from a WorkoutPlanner server.",
-    fields: [
-      { key: "url", label: "Server URL", kind: "url", placeholder: "https://your-workoutplanner.example.com" },
-      { key: "user", label: "Username (Basic Auth)", kind: "text" },
-      { key: "pass", label: "Password", kind: "password" },
-    ],
-    testable: true,
   },
 ];
 

@@ -210,7 +210,7 @@ export interface Settings {
   voice_enabled: boolean;
   intensity_default: number;
   export_dir: string | null;
-  /** Workout-library providers keyed by id (planner, woz, …). */
+  /** Workout-library providers keyed by id (woz, …). */
   sources: Record<string, SourceConfig>;
 }
 
@@ -297,31 +297,6 @@ export interface PlayerWorkoutProfile {
   graph: [number, number][];
   segments: WorkoutSegmentRow[];
   ftp_w: number;
-}
-
-export interface PlannerPreview {
-  wid: number;
-  graph: [number, number][];
-  duration_s: number;
-  est_if: number;
-  est_tss: number;
-  segments: WorkoutSegmentRow[];
-}
-
-export interface PlannerWorkout {
-  wid: number;
-  title: string;
-  duration_s: number;
-  tss: number | null;
-  tags: string;
-  created: string | null;
-  dsl: string;
-}
-
-export interface PlannerListResult {
-  rows: PlannerWorkout[];
-  from_cache: boolean;
-  fetched_at_ms: number;
 }
 
 export interface WozCollection {
@@ -439,14 +414,6 @@ export const ipc = {
   getActivityRecording: (id: string) => invoke<ActivityRecording>("get_activity_recording", { id }),
   saveRideImage: (destPath: string, pngBase64: string) =>
     invoke<void>("save_ride_image", { destPath, pngBase64 }),
-
-  sourceTest: (id: string, values: Record<string, string>) =>
-    invoke<{ ok: boolean; detail: string }>("source_test", { id, values }),
-  plannerCached: () => invoke<PlannerListResult | null>("planner_cached"),
-  plannerList: () => invoke<PlannerListResult>("planner_list"),
-  plannerRide: (wid: number) => invoke<PlayerState>("planner_ride", { wid }),
-  plannerOpenEditor: (wid: number) => invoke<void>("planner_open_editor", { wid }),
-  plannerPreview: (wid: number) => invoke<PlannerPreview>("planner_preview", { wid }),
 
   wozCollections: (force = false) => invoke<WozCollection[]>("woz_collections", { force }),
   wozWorkouts: (collection: string, force = false) =>

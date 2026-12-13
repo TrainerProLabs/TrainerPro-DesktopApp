@@ -11,8 +11,6 @@ import {
   DeviceSlot,
   DeviceStatusEvent,
   NextUpItem,
-  PlannerPreview,
-  PlannerWorkout,
   PlayerState,
   Role,
   ScanResult,
@@ -48,16 +46,11 @@ export type Screen =
 
 /** Unified payload for the workout detail screen (any source). */
 export interface WorkoutDetailView {
-  source: "library" | "planner" | "woz";
+  source: "library" | "woz";
   id?: string; // library workout id
-  wid?: number; // planner workout id
   wozRef?: { collection: string; workoutRef: string }; // whatsonzwift ref
   /** Set when a scheduled Next Up item opened this definition. */
   scheduledWorkoutId?: string;
-  /** Source content identity (planner: DSL text) for change detection. */
-  contentKey?: string;
-  /** A newer version of this workout arrived from the network. */
-  updateAvailable?: boolean;
   name: string;
   description: string;
   duration_s: number;
@@ -131,16 +124,8 @@ interface Store {
   providerConnectionsError: string;
   activityTransfer: { connectionId: string; activityId: string } | null;
   refreshProviderConnections: () => Promise<ProviderConnection[]>;
-  // Planner state lives here (not in the tab component) so navigating to the
-  // detail view and back does NOT re-sync or re-fetch previews.
-  plannerRows: PlannerWorkout[];
-  plannerPreviews: Record<number, PlannerPreview | "error">;
-  plannerStatus: "idle" | "loading" | "waking" | "ready" | "error";
-  plannerError: string;
-  plannerSyncedAt: number | null;
-  plannerFromCache: boolean;
-  plannerSync: () => Promise<void>;
-  // whatsonzwift browse state (survives navigation like the planner's).
+  // whatsonzwift browse state lives here (not in the tab component) so
+  // navigating to the detail view and back does not re-fetch.
   wozCollections: import("./ipc").WozCollection[];
   wozCollection: string | null;
   wozWorkouts: import("./ipc").WozWorkout[];
@@ -209,53 +194,11 @@ export const useStore = create<Store>((set, get) => ({
       throw error;
     }
   },
-  plannerRows: [],
-  plannerPreviews: {},
-  plannerStatus: "idle",
-  plannerError: "",
-  plannerSyncedAt: null,
-  plannerFromCache: false,
   wozCollections: [],
   wozCollection: null,
   wozWorkouts: [],
   wozStatus: "idle",
   wozError: "",
-  plannerSync: async () => {
-    const hadRows = get().plannerRows.length > 0;
-    if (!hadRows) set({ plannerStatus: "loading", plannerError: "" });
-    const wake = window.setTimeout(() => {
-      if (get().plannerStatus === "loading") set({ plannerStatus: "waking" });
-    }, 5000);
-    try {
-      const r = await ipc.plannerList();
-      set({
-        plannerRows: r.rows,
-        plannerStatus: "ready",
-        plannerSyncedAt: r.fetched_at_ms,
-        plannerFromCache: r.from_cache,
-      });
-      // Change detection for an open detail view (same wid, new DSL).
-      const d = get().detail;
-      if (d && d.source === "planner" && d.wid != null && d.contentKey) {
-        const row = r.rows.find((w) => w.wid === d.wid);
-        if (row && row.dsl !== d.contentKey && !d.updateAvailable) {
-          set({ detail: { ...d, updateAvailable: true } });
-        }
-      }
-      void loadPlannerPreviews(r.rows);
-    } catch (e) {
-      const err = e as { code?: string; message?: string };
-      set({
-        plannerStatus: "error",
-        plannerError: err.message ?? String(e),
-      });
-      if (err.code === "planner_auth") {
-        get().pushToast("warn", "WorkoutPlanner credentials rejected — check Settings");
-      }
-    } finally {
-      window.clearTimeout(wake);
-    }
-  },
   settings: null,
   toasts: [],
 
@@ -303,46 +246,9 @@ export const useStore = create<Store>((set, get) => ({
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }));
 
-let previewRun = 0;
-/** Sequential lazy preview loading; survives tab unmounts (lives here, not
- * in the component). Backend caches by content hash, so hits are instant. */
-async function loadPlannerPreviews(rows: PlannerWorkout[]): Promise<void> {
-  const run = ++previewRun;
-  for (const w of rows) {
-    if (previewRun !== run) return;
-    if (useStore.getState().plannerPreviews[w.wid]) continue;
-    try {
-      const p = await ipc.plannerPreview(w.wid);
-      useStore.setState((s) => ({
-        plannerPreviews: { ...s.plannerPreviews, [w.wid]: p },
-      }));
-    } catch {
-      useStore.setState((s) => ({
-        plannerPreviews: { ...s.plannerPreviews, [w.wid]: "error" },
-      }));
-    }
-  }
-}
-
 /** Wire backend events into the store. Called once from main.tsx. */
 export async function wireEvents(): Promise<void> {
   const s = useStore;
-
-  // Hydrate the planner tab from the persistent cache — instant, offline-safe.
-  void ipc
-    .plannerCached()
-    .then((r) => {
-      if (r && s.getState().plannerRows.length === 0) {
-        s.setState({
-          plannerRows: r.rows,
-          plannerStatus: "ready",
-          plannerSyncedAt: r.fetched_at_ms,
-          plannerFromCache: true,
-        });
-        void loadPlannerPreviews(r.rows);
-      }
-    })
-    .catch(() => {});
 
   await listen<PlayerMeasurement>("player_measurement", (e) =>
     s.setState({ measurement: e.payload }),

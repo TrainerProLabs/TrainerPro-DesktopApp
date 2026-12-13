@@ -25,7 +25,7 @@ function configOf(
 export default function LibrariesPanel() {
   const { settings, refreshSettings, pushToast } = useStore();
   const [selected, setSelected] = useState(CONFIGURABLE_SOURCES[0]?.id ?? "");
-  // Field edits are held locally until Save/Test, keyed by field.
+  // Field edits are held locally until Save, keyed by field.
   const [draft, setDraft] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
 
@@ -53,12 +53,6 @@ export default function LibrariesPanel() {
   }
 
   async function toggle(enabled: boolean) {
-    // A source with config fields can't be enabled until it's been tested &
-    // saved; the toggle only turns things off, or on for field-less sources.
-    if (enabled && def!.testable) {
-      await save(true);
-      return;
-    }
     try {
       await persist({ enabled, values: draftValues() });
       setDraft({});
@@ -70,10 +64,6 @@ export default function LibrariesPanel() {
   async function save(enable: boolean) {
     setBusy(true);
     try {
-      if (def!.testable) {
-        const r = await ipc.sourceTest(def!.id, draftValues());
-        pushToast("info", `${def!.label} connected — ${r.detail}`);
-      }
       await persist({ enabled: enable, values: draftValues() });
       setDraft({});
     } catch (e) {
@@ -150,7 +140,7 @@ export default function LibrariesPanel() {
             {def.fields.length > 0 ? (
               <div className="row gap">
                 <button className="primary" onClick={() => save(true)} disabled={busy}>
-                  {busy ? "Testing…" : def.testable ? "Test & save" : "Save"}
+                  {busy ? "Saving…" : "Save"}
                 </button>
                 {cfg.enabled && (
                   <button onClick={() => toggle(false)} disabled={busy}>

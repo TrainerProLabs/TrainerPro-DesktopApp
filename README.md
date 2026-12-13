@@ -12,8 +12,8 @@ produces a Garmin-compatible FIT activity.
   auto-pause, and reconnect behavior.
 - **Crash-safe recording:** a 1 Hz journal is converted to FIT at ride end,
   with laps and locally computed NP, IF, and TSS.
-- **Offline-capable sources:** local ZWO/ERG/MRC files, WorkoutPlanner,
-  What's on Zwift, and cached Garmin schedules.
+- **Offline-capable sources:** local ZWO/ERG/MRC files, What's on Zwift, and
+  cached Garmin schedules.
 - **Hardware-free development:** simulated trainer and heart-rate devices use
   the same interfaces as physical BLE hardware.
 
@@ -84,7 +84,6 @@ See [the architecture guide](docs/architecture.md) for boundaries and flows.
 | [WorkoutSpec](docs/workout-spec.md) | Normative WorkoutSpec JSON format |
 | [Roadmap](docs/ROADMAP.md) | Unfinished work and external gates |
 | [Integrations](docs/integrations.md) | Garmin account, upload, and schedule behavior |
-| [WorkoutPlanner](docs/feature-workoutplanner.md) | Connected-library contract |
 
 Documentation purpose and maintenance rules are in
 [CONTRIBUTING.md](CONTRIBUTING.md).

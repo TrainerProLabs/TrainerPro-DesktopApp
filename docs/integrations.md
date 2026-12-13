@@ -14,8 +14,7 @@ capabilities TrainerPro supports:
 Credentials live in the OS credential manager, isolated between TrainerPro and
 TrainerPro QA. Connection status reflects locally available credentials; it does
 not guarantee the provider is reachable. One provider's failure does not hide
-other connections. Workout libraries use a separate workflow; see
-[WorkoutPlanner](feature-workoutplanner.md) for its server contract.
+other connections. Workout libraries use a separate workflow.
 
 Upgrading from an older version removes retired-provider connections, synced
 workouts, and stored credentials. Recorded Activities and independently owned

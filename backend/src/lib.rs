@@ -23,7 +23,6 @@ mod next_up;
 mod player_runtime;
 mod trainer;
 mod whatsonzwift_source;
-mod workout_planner_source;
 mod workout_sources;
 
 use std::path::PathBuf;
@@ -66,8 +65,6 @@ pub fn manage_state<R: Runtime>(
         garmin_endpoints: environment.garmin_endpoints,
         hub,
         player: tokio::sync::Mutex::new(None),
-        planner_cache: std::sync::Mutex::new(Vec::new()),
-        planner_previews: std::sync::Mutex::new(std::collections::HashMap::new()),
         woz_collections: std::sync::Mutex::new(None),
         woz_cache: std::sync::Mutex::new(std::collections::HashMap::new()),
     });
@@ -135,12 +132,6 @@ pub fn register<Rt: Runtime>(builder: tauri::Builder<Rt>) -> tauri::Builder<Rt> 
             commands::settings::get_settings,
             commands::settings::update_settings,
             logging::trace_frontend,
-            workout_planner_source::source_test,
-            workout_planner_source::planner_cached,
-            workout_planner_source::planner_list,
-            workout_planner_source::planner_ride,
-            workout_planner_source::planner_open_editor,
-            workout_planner_source::planner_preview,
             whatsonzwift_source::woz_collections,
             whatsonzwift_source::woz_workouts,
             whatsonzwift_source::woz_ride,

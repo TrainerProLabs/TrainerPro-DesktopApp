@@ -103,7 +103,6 @@ Connected accounts expose the capabilities TrainerPro actually implements:
 completed rides. One connection may support both. Library catalogs and local
 authoring retain their separate workflows.
 
-- **WorkoutPlanner** is a self-hosted definition source and editor.
 - **What's on Zwift** is a read-only workout catalog.
 - **Garmin Connect** supplies scheduled cycling workouts and supports explicit
   completed-Activity uploads through an unofficial Web connection; see [Integrations](integrations.md#garmin-connect).

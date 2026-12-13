@@ -310,8 +310,8 @@ pub struct WorkoutSegmentRow {
     /// Derived step title (`StepRole::label`): Warm-up / Cool-down / Ramp /
     /// Steady / Interval / Recovery / Free ride.
     pub label: String,
-    /// Workout text event(s) starting inside this segment (the planner's
-    /// per-step comments travel through ZWO as textevents).
+    /// Workout text event(s) starting inside this segment (per-step
+    /// comments travel through ZWO as textevents).
     pub note: Option<String>,
     pub duration_s: u32,
     pub start_pct: f64,

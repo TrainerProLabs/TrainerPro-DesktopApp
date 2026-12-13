@@ -97,7 +97,6 @@ export default function Library() {
                 <div className="card-body">
                   <strong>
                     {w.name}
-                    {w.origin === "planner" && <span className="badge">planner</span>}
                     {w.origin === "whatsonzwift" && <span className="badge">zwift</span>}
                   </strong>
                   <span className="muted">

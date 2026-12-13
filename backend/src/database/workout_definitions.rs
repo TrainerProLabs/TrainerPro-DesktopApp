@@ -283,7 +283,7 @@ mod tests {
             &ProviderWorkoutDefinition {
                 id: "older",
                 tpw_json: &older_json,
-                origin: "planner",
+                origin: "garmin",
                 origin_id: Some(42),
                 origin_ref: "42",
                 synced_at_unix_ms: 30,
@@ -292,7 +292,7 @@ mod tests {
         .unwrap();
         let row = get(&conn, "older").unwrap().unwrap();
         assert_eq!(row.tpw_json, older_json);
-        assert_eq!(row.origin.as_deref(), Some("planner"));
+        assert_eq!(row.origin.as_deref(), Some("garmin"));
 
         assert_eq!(delete(&conn, "older").unwrap(), DeleteResult::Deleted);
         assert_eq!(get(&conn, "older").unwrap(), None);
@@ -303,7 +303,7 @@ mod tests {
     fn local_edits_replace_content_but_never_touch_provider_or_activity_copies() {
         let conn = super::super::test_connection();
         insert_fixture(&conn, "local", 10);
-        insert_provider_copy(&conn, &catalog("catalog", TPW_JSON, "planner", "42", 10)).unwrap();
+        insert_provider_copy(&conn, &catalog("catalog", TPW_JSON, "garmin", "42", 10)).unwrap();
         conn.execute(
             "INSERT INTO activities (
                id, workout_definition_id, workout_name, started_at_unix_ms,
@@ -461,8 +461,8 @@ mod tests {
     #[test]
     fn catalog_refresh_preserves_identity_creation_time_and_activity_snapshot() {
         let mut conn = super::super::test_connection();
-        let first = save_catalog_entry(&mut conn, &catalog("first", TPW_JSON, "planner", "42", 10))
-            .unwrap();
+        let first =
+            save_catalog_entry(&mut conn, &catalog("first", TPW_JSON, "garmin", "42", 10)).unwrap();
         conn.execute("INSERT INTO activities (
             id, workout_definition_id, workout_name, started_at_unix_ms,
             elapsed_s, timer_s, ftp_used_w, final_intensity_multiplier,
@@ -471,7 +471,7 @@ mod tests {
             rusqlite::params![first, TPW_JSON]).unwrap();
         let changed = TPW_JSON.replace("Endurance", "Updated");
         let second =
-            save_catalog_entry(&mut conn, &catalog("unused", &changed, "planner", "42", 20))
+            save_catalog_entry(&mut conn, &catalog("unused", &changed, "garmin", "42", 20))
                 .unwrap();
         assert_eq!(first, second);
         assert!(get(&conn, "unused").unwrap().is_none());
@@ -495,7 +495,7 @@ mod tests {
         assert_eq!(
             save_catalog_entry(
                 &mut conn,
-                &catalog("also-unused", &changed, "planner", "42", 30)
+                &catalog("also-unused", &changed, "garmin", "42", 30)
             )
             .unwrap(),
             first
@@ -516,9 +516,9 @@ mod tests {
         )
         .unwrap();
         for (id, origin, reference) in [
-            ("planner", "planner", "42"),
+            ("retired", "garmin", "42"),
             ("other", "whatsonzwift", "42"),
-            ("other-ref", "planner", "43"),
+            ("other-ref", "garmin", "43"),
         ] {
             assert_eq!(
                 save_catalog_entry(&mut conn, &catalog(id, TPW_JSON, origin, reference, 2))
@@ -527,31 +527,30 @@ mod tests {
             );
         }
         conn.execute(
-            "UPDATE workout_definitions SET retired_at_unix_ms = 3 WHERE id = 'planner'",
+            "UPDATE workout_definitions SET retired_at_unix_ms = 3 WHERE id = 'retired'",
             [],
         )
         .unwrap();
         assert_eq!(
             save_catalog_entry(
                 &mut conn,
-                &catalog("replacement", TPW_JSON, "planner", "42", 4)
+                &catalog("replacement", TPW_JSON, "garmin", "42", 4)
             )
             .unwrap(),
             "replacement"
         );
         assert_eq!(get(&conn, "local").unwrap().unwrap().origin, None);
-        assert!(get(&conn, "planner").unwrap().is_some());
+        assert!(get(&conn, "retired").unwrap().is_some());
     }
 
     #[test]
     fn historical_catalog_duplicates_choose_newest_then_id_without_merging() {
         let mut conn = super::super::test_connection();
         for (id, time) in [("old", 1), ("b", 2), ("a", 2)] {
-            insert_provider_copy(&conn, &catalog(id, TPW_JSON, "planner", "42", time)).unwrap();
+            insert_provider_copy(&conn, &catalog(id, TPW_JSON, "garmin", "42", time)).unwrap();
         }
         assert_eq!(
-            save_catalog_entry(&mut conn, &catalog("unused", TPW_JSON, "planner", "42", 3))
-                .unwrap(),
+            save_catalog_entry(&mut conn, &catalog("unused", TPW_JSON, "garmin", "42", 3)).unwrap(),
             "a"
         );
         assert_eq!(list_local(&conn).unwrap().len(), 3);
@@ -577,7 +576,7 @@ mod tests {
                     let mut conn = Connection::open(path).unwrap();
                     conn.busy_timeout(LOCK_WAIT).unwrap();
                     barrier.wait();
-                    save_catalog_entry(&mut conn, &catalog(id, TPW_JSON, "planner", "42", 1))
+                    save_catalog_entry(&mut conn, &catalog(id, TPW_JSON, "garmin", "42", 1))
                         .unwrap()
                 })
             })

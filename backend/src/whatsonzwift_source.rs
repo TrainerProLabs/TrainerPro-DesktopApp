@@ -529,8 +529,7 @@ pub async fn woz_ride<Rt: Runtime>(
         }
     };
     let definition = tp_core::workout_spec::WorkoutSpec::from_executable(workout)?;
-    sources::ride_from_definition(app, &state, &definition, "whatsonzwift", &workout_ref, None)
-        .await
+    sources::ride_from_definition(app, &state, &definition, "whatsonzwift", &workout_ref).await
 }
 
 /// Attribution / browse-out: open the collection on whatsonzwift.com.
