@@ -11,7 +11,7 @@ import { ipc, type AppError, type ControllerInputEvent, type WorkoutSegmentRow }
 import { useStore } from "../state";
 import { createControllerInputHandler } from "../voice/controllerInput";
 import { ExpandIcon } from "../components/MetricIcons";
-import { HUD_DONE_HOLD_S, hudView, type HudCell } from "../miniHud";
+import { HUD_DONE_HOLD_S, hudGridColumns, hudView, type HudCell } from "../miniHud";
 import { useIntervalClock } from "../intervalClock";
 import { playerActions } from "./Player.actions";
 
@@ -272,7 +272,7 @@ export default function MiniHud() {
     >
       <div
         className="hud-cells"
-        style={{ gridTemplateColumns: `repeat(${Math.max(1, view.cells.length)}, minmax(0, 1fr))` }}
+        style={{ gridTemplateColumns: hudGridColumns(view.cells) }}
         data-tauri-drag-region
       >
         {view.cells.map((cell, i) => (

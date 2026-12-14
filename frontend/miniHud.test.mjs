@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { build } from "esbuild";
 import { before, test } from "node:test";
 
-let hudView;
+let hudGridColumns, hudView;
 before(async () => {
   const result = await build({
     entryPoints: [new URL("./miniHud.ts", import.meta.url).pathname],
     bundle: true, format: "esm", platform: "node", write: false,
   });
-  ({ hudView } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
+  ({ hudGridColumns, hudView } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
 });
 
 const AMBER = "#d29922";
@@ -303,6 +303,29 @@ test("done: totals replace the live cells and the bar pins green", () => {
   assert.equal(v.status.color, GREEN);
   const counting = hudView(input({ player: null, summary, doneHoldRemainingS: 3 }));
   assert.equal(counting.status.text, "Workout complete · summary in 3 s");
+});
+
+test("a ride time of an hour or more turns compact in a wider column", () => {
+  const recorded = (timer_s) => hudView(input({
+    player: null,
+    summary: { timer_s, average_power_w: 195, normalized_power_w: 196, average_heart_rate_bpm: 109, training_stress_score: 51.7 },
+  }));
+  const short = recorded(3599);
+  assert.equal(short.cells[2].value, "59:59");
+  assert.ok(!short.cells[2].compact);
+  const long = recorded(4506);
+  assert.equal(long.cells[2].value, "1:15:06");
+  assert.equal(long.cells[2].compact, true);
+  assert.equal(
+    hudGridColumns(long.cells),
+    "minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr)",
+  );
+  // The totals shown until the activity is recorded follow the same rule.
+  const finished = hudView(input({ player: player({ phase: "finished", ride_s: 4506 }) }));
+  assert.equal(finished.cells[2].value, "1:15:06");
+  assert.equal(finished.cells[2].compact, true);
+  // The live cells keep equal shares.
+  assert.equal(hudGridColumns(hudView(input()).cells), Array(4).fill("minmax(0, 1fr)").join(" "));
 });
 
 test("no ride loaded", () => {

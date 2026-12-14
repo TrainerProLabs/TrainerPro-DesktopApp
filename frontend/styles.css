@@ -2132,6 +2132,8 @@ html.hud-window #root {
 /* An h:mm:ss clock is ~113px at 30px, wider than its 100px quarter of the strip. */
 .hud-value-compact {
   font-size: 24px;
+  /* The full-size line, so the label stays level with its neighbours'. */
+  line-height: 30px;
 }
 /* Direction glyphs: shape, not colour, so they never fight the zone colour. */
 .hud-guidance {
