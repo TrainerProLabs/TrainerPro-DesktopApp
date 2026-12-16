@@ -11,7 +11,6 @@ import WorkoutDetail from "./screens/WorkoutDetail";
 import Builder from "./screens/Builder";
 import ConnectionStatus from "./components/ConnectionStatus";
 import RideLapTable from "./components/RideLapTable";
-import { VoiceProvider } from "./voice/VoiceController";
 
 function copyText(text: string) {
   if (navigator.clipboard?.writeText) {
@@ -41,14 +40,6 @@ const NAV = [
 ] as const;
 
 export default function App() {
-  return (
-    <VoiceProvider>
-      <AppShell />
-    </VoiceProvider>
-  );
-}
-
-function AppShell() {
   const {
     screen,
     go,

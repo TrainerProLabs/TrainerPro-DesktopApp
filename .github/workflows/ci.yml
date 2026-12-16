@@ -65,12 +65,6 @@ jobs:
       - name: Frontend build
         run: npm run build
 
-      # tauri-build requires the bundled voice-model resource directories to
-      # exist. No Rust test reads the models, so empty directories stand in for
-      # the pinned download that packaged builds fetch (npm run voice:models).
-      - name: Stand in for bundled voice models
-        run: mkdir -p voice-models/moonshine-small-streaming-en voice-models/embeddinggemma-300m
-
       - name: Rust tests
         run: cargo test --workspace
 

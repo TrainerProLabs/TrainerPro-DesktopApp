@@ -8,27 +8,20 @@ import {
   isMuted,
   playCountdown,
   playEnd,
-  primeVoiceFeedback,
   primeSounds,
   setMuted,
 } from "../sounds";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import type { ControllerInputEvent } from "../ipc";
-import { createControllerInputHandler, isPushToTalkKey, isInteractiveTarget } from "../voice/controllerInput";
-import { useVoice, useVoiceSurface } from "../voice/VoiceController";
+import { createControllerInputHandler } from "../controllerInput";
 import { playerActions } from "./Player.actions";
 import { useIntervalClock } from "../intervalClock";
-import { createPlayerVoiceSurface } from "./Player.voice";
 
 const STATS_KEY = "trainerpro.player.stats";
 /** Position moves of more than this between two states are a skip or a
     Go To, not the clock ticking. State arrives about once a second. */
 const POSITION_JUMP_S = 3;
-const PLAYER_VOICE_SURFACE = createPlayerVoiceSurface({
-  getPlayer: () => useStore.getState().player,
-  commands: playerActions,
-});
 
 function settlePlayerAction(action: Promise<void>): void {
   void action.catch(() => undefined);
@@ -67,10 +60,6 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
     pushToast,
     clearRideTimeline,
   } = useStore();
-  const { beginPushToTalk, finishPushToTalk, cancelPushToTalk } = useVoice();
-  useVoiceSurface(
-    player !== null && player.phase !== "finished" ? PLAYER_VOICE_SURFACE : null,
-  );
   /** Both clocks show elapsed by default; clicking one toggles it to remaining.
       The interval clock's direction is shared with the mini HUD. */
   const [showRemaining, setShowRemaining] = useState(false);
@@ -91,7 +80,6 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!player) return;
-      if (e.code === "Space") return;
       if (e.key === "s") {
         settlePlayerAction(playerActions.skipSegment());
       } else if (e.key === "e") {
@@ -131,40 +119,8 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
   }, [ridePhase]);
 
   useEffect(() => {
-    let down = false;
-    const keyDown = (event: KeyboardEvent) => {
-      if (!isPushToTalkKey(event) || isInteractiveTarget(event.target)) return;
-      event.preventDefault();
-      if (event.repeat || down) return;
-      down = true;
-      primeSounds();
-      primeVoiceFeedback();
-      beginPushToTalk("keyboard");
-    };
-    const keyUp = (event: KeyboardEvent) => {
-      if (event.code !== "Space" || !down) return;
-      event.preventDefault();
-      down = false;
-      finishPushToTalk("keyboard");
-    };
-    const blur = () => { down = false; cancelPushToTalk("keyboard"); };
-    window.addEventListener("keydown", keyDown);
-    window.addEventListener("keyup", keyUp);
-    window.addEventListener("blur", blur);
-    return () => {
-      window.removeEventListener("keydown", keyDown);
-      window.removeEventListener("keyup", keyUp);
-      window.removeEventListener("blur", blur);
-      cancelPushToTalk("keyboard");
-    };
-  }, [beginPushToTalk, finishPushToTalk, cancelPushToTalk]);
-
-  useEffect(() => {
     let disposed = false;
     const input = createControllerInputHandler({
-      begin: () => beginPushToTalk("controller"),
-      finish: () => finishPushToTalk("controller"),
-      cancel: () => cancelPushToTalk("controller"),
       visible: () => document.visibilityState === "visible",
       pauseResume: () => {
         const current = useStore.getState().player;
@@ -178,9 +134,8 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
     return () => {
       disposed = true;
       void subscription.then((unlisten) => unlisten());
-      cancelPushToTalk("controller");
     };
-  }, [beginPushToTalk, finishPushToTalk, cancelPushToTalk]);
+  }, []);
 
   // Countdown into each segment boundary. State arrives about once a second,
   // so arm a timer as soon as the boundary is within a tick of the lead-in and
@@ -456,7 +411,6 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
             className="go big"
             onClick={() => {
               primeSounds(); // inside the click gesture — see sounds.ts
-              primeVoiceFeedback();
               settlePlayerAction(playerActions.startRide());
             }}
           >
@@ -473,7 +427,6 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
             className="go big"
             onClick={() => {
               primeSounds();
-              primeVoiceFeedback();
               settlePlayerAction(playerActions.resumeRide());
             }}
           >
@@ -527,7 +480,7 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
         </button>
       </div>
       <p className="muted footnote">
-        hold space to talk · s skip · e ERG · d stats · m mini · ↑/↓ intensity ·
+        s skip · e ERG · d stats · m mini · ↑/↓ intensity ·
         right-click an interval to go to it
       </p>
     </div>

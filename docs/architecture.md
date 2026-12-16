@@ -122,7 +122,8 @@ The Controller selects borrowed trainer controls or an owned standalone connecti
 Wahoo input uses the FTMS notification pump; the Controller never owns or retries
 that peripheral. Ride owns its direct BLE lifecycle. Source metadata travels in
 the owner state stream; transient input carries its generation. Discontinuities
-cancel holds rather than synthesizing releases. Button mappings stay in the Player.
+cancel holds rather than synthesizing releases. Button mappings stay in the Player,
+whose actions are shared by pointer, keyboard, and controller.
 
 The pure engine consumes runtime-supplied events and returns actions. The runtime
 owns ticks, trainer effects, keep-alive, measurement aggregation, journal writes,
@@ -144,19 +145,3 @@ Motion replay uses the snapshotted distance preference and rider weight. The pur
 calculation owns energy and accumulated distance; speed derives from energy.
 FIT records, laps, and session totals consume one shared motion trace. Recording
 skips missed ticks; replay bounds sample durations to prevent overlapping credit.
-
-## Local workout voice
-
-VoiceController owns permission, capture, model lifecycle, routing, and feedback.
-Bundled workers transcribe and match phrases; they cannot execute application
-commands. Player actions are shared by pointer, keyboard, controller, and voice.
-Matching precedes availability checks, and prepared actions revalidate live state.
-Numeric arguments are parsed deterministically. Capture and semantic requests are
-serialized without an utterance queue.
-
-Capture and routing generations reject stale results after permission, visibility,
-focus, or input changes. Finish closes capture before flushing; cancel invalidates
-the generation and discards late callbacks. Leaving or hiding the Player cancels
-work; hard disable releases microphone and models.
-Tracing records lifecycle boundaries, never audio or transcripts. Implementation
-entry points and QA workflows are in [the voice guide](voice.md).

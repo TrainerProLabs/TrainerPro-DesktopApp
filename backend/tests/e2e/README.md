@@ -11,8 +11,8 @@ tests.
 
 ## Running a scenario
 
-Complete [development setup](../../../CONTRIBUTING.md#development-setup), including
-voice-model preparation. Use the isolated debug QA application for routine iteration:
+Complete [development setup](../../../CONTRIBUTING.md#development-setup). Use the
+isolated debug QA application for routine iteration:
 
 ```bash
 npm run tauri:qa
@@ -34,11 +34,6 @@ needed; do not infer its name from the bundle name.
 Give the Computer Use agent one file from [`scenarios`](scenarios) and ask it
 to execute the scenario against the selected QA application. Environment
 preconditions are runner responsibilities rather than test steps.
-
-Scenarios marked with `input: human-microphone` require a person to speak the
-quoted phrases into the selected system input. A Computer Use agent may operate
-and observe the UI, but synthetic text entry is not a substitute for the real
-microphone, Moonshine, and release-finalization path.
 
 For a scenario that requires unpaired devices, prepare the QA profile through
 the application itself: open **Devices**, use **Forget** for any saved trainer

@@ -38,7 +38,6 @@ Install stable Rust, Node 20+, and the platform build tools, then:
 
 ```bash
 npm install
-npm run voice:models   # first launch, and after voice-model manifest changes
 npm run tauri:qa       # debug build of the isolated TrainerPro QA app
 ```
 
@@ -80,7 +79,6 @@ See [the architecture guide](docs/architecture.md) for boundaries and flows.
 | [Product](docs/PRODUCT.md) | Product direction, vocabulary, decisions, and non-goals |
 | [Behavior spec](docs/SPEC.md) | Current user-visible behavior and acceptance expectations |
 | [Architecture](docs/architecture.md) | Technical ownership, invariants, and system flows |
-| [Voice developer guide](docs/voice.md) | Voice pipeline entry points and development workflows |
 | [WorkoutSpec](docs/workout-spec.md) | Normative WorkoutSpec JSON format |
 | [Roadmap](docs/ROADMAP.md) | Unfinished work and external gates |
 | [Integrations](docs/integrations.md) | Garmin account, upload, and schedule behavior |
@@ -106,8 +104,5 @@ verification commands are in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 
-TrainerPro-authored source is [MIT](LICENSE). Packaged distributions containing
-EmbeddingGemma are also subject to the [Binary Distribution Terms](BINARY_DISTRIBUTION_TERMS.md),
-bundled [Gemma Terms](legal/GEMMA_TERMS_2026-04-01.txt), and
-[Gemma Prohibited Use Policy](legal/GEMMA_PROHIBITED_USE_POLICY_2024-02-21.txt).
+TrainerPro-authored source is [MIT](LICENSE).
 See [NOTICE.txt](NOTICE.txt) for bundled third-party components.

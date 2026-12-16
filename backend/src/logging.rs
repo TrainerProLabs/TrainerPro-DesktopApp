@@ -25,7 +25,7 @@ pub fn init(log_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// Frontend events use logfmt and deliberately omit transcripts, workout or
+/// Frontend events use logfmt and deliberately omit workout or
 /// measurement data, device identity, and paths.
 #[tauri::command]
 pub fn trace_frontend(message: String) {

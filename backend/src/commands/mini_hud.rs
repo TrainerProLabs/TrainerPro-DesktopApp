@@ -45,8 +45,7 @@ fn window_error(e: tauri::Error) -> AppError {
 }
 
 /// Show the HUD, creating it on first use, and hide the main window. The
-/// HUD takes over controller pause/resume while the main window is hidden;
-/// voice capture stays with the main window and is unavailable meanwhile.
+/// HUD takes over controller pause/resume while the main window is hidden.
 #[tauri::command]
 pub async fn open_mini_hud<Rt: Runtime>(app: AppHandle<Rt>) -> R<()> {
     match app.get_webview_window(HUD_WINDOW_LABEL) {

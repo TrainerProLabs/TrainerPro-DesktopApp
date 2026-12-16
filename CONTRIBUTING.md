@@ -10,14 +10,12 @@ Install stable Rust, Node 22+, and the platform build tools. Then run:
 
 ```bash
 npm install
-npm run voice:models
 npm run tauri:qa
 ```
 
 TrainerPro QA uses a separate bundle identifier and data directory. Prefer the
 simulated trainer and HRM; they support the same contracts and fault injection
-as the physical-device paths. Fetch the pinned voice models before the first
-debug launch and after model-manifest changes; debug startup does not fetch them.
+as the physical-device paths.
 
 For automated application checks, follow the [QA runner guide](backend/tests/e2e/README.md).
 
@@ -137,8 +135,7 @@ xcrun notarytool store-credentials trainerpro-notary \
 
 1. Set the same version in `package.json` and `backend/tauri.conf.json`, merge
    to `main`, and build from a clean `main` checkout.
-2. Build a signed universal bundle. Signing enables the hardened runtime;
-   `backend/Entitlements.plist` grants the microphone entitlement it requires.
+2. Build a signed universal bundle.
 
    ```sh
    APPLE_SIGNING_IDENTITY="Developer ID Application: <name> (<team-id>)" \
@@ -157,8 +154,3 @@ xcrun notarytool store-credentials trainerpro-notary \
 4. Push a `v<version>` tag on `main`. When the release workflow finishes,
    replace its unsigned macOS DMG on the draft release with the stapled one
    (`gh release upload v<version> "$DMG" --clobber`), then publish the draft.
-
-Packaged Tauri builds, including QA and release CI, fetch the pinned voice models
-through the shared pre-build hook before compiling the frontend. Downloads need
-network access on a clean checkout; verified local assets are reused offline.
-Size or SHA-256 verification failure stops the build before bundling.

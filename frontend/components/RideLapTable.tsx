@@ -2,7 +2,6 @@ import { type Ref, useEffect, useMemo, useRef, useState } from "react";
 import type { WorkoutSegmentRow } from "../ipc";
 import { type LapBlockHeader, type LapFold, type LapRow, lapTableEntries } from "../lapTable";
 import { useStore } from "../state";
-import VoiceComposer from "./VoiceComposer";
 
 /** The panel's open/closed choice sticks across rides, like the stats strip. */
 const RAIL_COLLAPSED_KEY = "trainerpro.player.rail-collapsed";
@@ -112,7 +111,6 @@ export default function RideLapTable({
 }) {
   const results = useStore((state) => state.rideTimeline.results);
   const player = useStore((state) => state.player);
-  const voiceEnabled = useStore((state) => state.settings?.voice_enabled ?? false);
   const [collapsed, setCollapsed] = useState(readCollapsed);
   const bodyRef = useRef<HTMLDivElement>(null);
   const currentRef = useRef<HTMLDivElement>(null);
@@ -227,7 +225,6 @@ export default function RideLapTable({
           )}
         </div>
       </div>
-      {voiceEnabled && <VoiceComposer />}
     </aside>
   );
 }

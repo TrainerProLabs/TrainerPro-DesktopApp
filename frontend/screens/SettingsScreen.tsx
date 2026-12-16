@@ -4,10 +4,7 @@ import { ipc } from "../ipc";
 import { useStore } from "../state";
 import LibrariesPanel from "./Libraries";
 import ConnectionsPanel from "./Connections";
-import binaryDistributionTerms from "../../BINARY_DISTRIBUTION_TERMS.md?raw";
 import thirdPartyNotices from "../../NOTICE.txt?raw";
-import gemmaProhibitedUsePolicy from "../../legal/GEMMA_PROHIBITED_USE_POLICY_2024-02-21.txt?raw";
-import gemmaTerms from "../../legal/GEMMA_TERMS_2026-04-01.txt?raw";
 
 // Settings is now a tabbed screen. "Libraries" (workout sources) used to be its
 // own top-level screen — it's mostly configuration, so it lives here now as a
@@ -44,11 +41,6 @@ export default function SettingsScreen() {
 
   async function toggleDistance() {
     await ipc.updateSettings({ ...settings!, record_distance: !settings!.record_distance });
-    await refreshSettings();
-  }
-
-  async function toggleVoice() {
-    await ipc.updateSettings({ ...settings!, voice_enabled: !settings!.voice_enabled });
     await refreshSettings();
   }
 
@@ -113,15 +105,6 @@ export default function SettingsScreen() {
                 Estimates flat-road acceleration and coasting from measured power and your weight. Pauses freeze speed and distance; resuming continues from the saved speed. Applies to newly loaded rides.
               </span>
             </div>
-            <div className="setting-option">
-              <label className="row gap">
-                <input type="checkbox" checked={settings.voice_enabled} onChange={toggleVoice} />
-                Enable push-to-talk voice commands
-              </label>
-              <span className="muted setting-description">
-                Microphone permission is checked at startup or when voice is enabled. Hold Space or the controller talk button in the Player. Audio and transcripts are not stored or sent.
-              </span>
-            </div>
             <button className="primary" onClick={saveAll}>
               Save
             </button>
@@ -159,38 +142,11 @@ export default function SettingsScreen() {
       {tab === "about" && (
         <div className="about-settings">
           <section>
-            <h2>Privacy</h2>
-            <p>
-              Push-to-talk voice commands are processed entirely on this device. TrainerPro does not
-              store or send microphone audio or transcripts.
-            </p>
-          </section>
-          <section>
             <h2>License</h2>
-            <p>
-              TrainerPro-authored source code is provided under the MIT License.
-              Packaged builds containing EmbeddingGemma are also subject to the
-              model-specific distribution terms below.
-            </p>
-            <details className="legal-disclosure">
-              <summary>TrainerPro Binary Distribution Terms</summary>
-              <pre className="legal-document">{binaryDistributionTerms}</pre>
-            </details>
-            <details className="legal-disclosure">
-              <summary>Gemma Terms of Use — April 1, 2026</summary>
-              <pre className="legal-document">{gemmaTerms}</pre>
-            </details>
-            <details className="legal-disclosure">
-              <summary>Gemma Prohibited Use Policy — February 21, 2024</summary>
-              <pre className="legal-document">{gemmaProhibitedUsePolicy}</pre>
-            </details>
+            <p>TrainerPro-authored source code is provided under the MIT License.</p>
           </section>
           <section>
             <h2>Third-party notices</h2>
-            <p className="muted">
-              Voice models and their local runtime include the following notices and
-              license references.
-            </p>
             <pre className="legal-document">{thirdPartyNotices}</pre>
           </section>
         </div>
