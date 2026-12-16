@@ -510,9 +510,16 @@ impl<Rt: TauriRuntime> Runtime<Rt> {
                     if self.engine.phase() == Phase::Riding {
                         let actions = self.engine.step(EngineEvent::Tick { dt_ms: ENGINE_TICK_MS });
                         self.workout_segment_accumulator.note_tick(ENGINE_TICK_MS);
+                        let interval_ended = actions
+                            .iter()
+                            .any(|action| matches!(action, EngineAction::FinalizeSegment { .. }));
                         let finished = self.apply_engine_actions(actions).await;
                         if finished { break; }
-                        self.nag_cadence(ENGINE_TICK_MS);
+                        // The tick that ends an interval was ridden in it, so
+                        // it is no part of settling into the next one.
+                        if !interval_ended {
+                            self.nag_cadence(ENGINE_TICK_MS);
+                        }
                     }
                 }
                 _ = sample_tick.tick() => {

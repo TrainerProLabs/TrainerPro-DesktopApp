@@ -42,8 +42,12 @@ fn set_nagger(app: &Launched, changes: Value) -> Value {
 
 /// Start the fixture on the simulators at `segment`, recording nags.
 fn ride(app: &Launched, segment: u64) -> Events {
-    app.connect_simulators();
     let workout_id = app.import_workout(CADENCE_NAG_RIDE);
+    ride_workout(app, &workout_id, segment)
+}
+
+fn ride_workout(app: &Launched, workout_id: &str, segment: u64) -> Events {
+    app.connect_simulators();
     app.ok(
         "load_workout",
         json!({"id": workout_id, "scheduledWorkoutId": null}),
@@ -144,6 +148,30 @@ fn holding_the_target_and_pausing_stay_quiet() {
     app.ok("resume_ride", json!({}));
     eventually("riding off target nags", || !nags.snapshot().is_empty());
     app.ok("end_ride", json!({}));
+}
+
+#[test]
+fn riding_into_a_fifteen_second_interval_never_nags_at_the_default_timing() {
+    let profile = Profile::new();
+    let app = launch(&profile);
+    set_nagger(&app, json!({"enabled": true}));
+    // The short interval is reached by the clock, not a skip: the tick that
+    // ends the lead-in must not count towards settling into the next one.
+    let interval = |duration_s: u32, cadence_rpm: u32| {
+        json!({
+            "kind": "simple", "duration_s": duration_s, "power_pct": 60, "cadence_rpm": cadence_rpm,
+        })
+    };
+    let created = app.ok(
+        "create_workout",
+        json!({"draft": {
+            "name": "Short interval", "description": "",
+            "nodes": [interval(2, 88), interval(15, 100)],
+        }}),
+    );
+    let nags = ride_workout(&app, created["summary"]["id"].as_str().unwrap(), 0);
+    app.wait_for_phase("finished");
+    assert!(nags.snapshot().is_empty(), "{:?}", nags.snapshot());
 }
 
 #[test]

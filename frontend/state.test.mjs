@@ -13,12 +13,17 @@ const ERROR_TOAST_MS = 15000;
 const AUTO_PAUSE_CORRELATION_MS = 2000;
 const MS_PER_SECOND = 1000;
 
+let playerActions;
 let useStore;
 let wireEvents;
 let initialState;
 before(async () => {
   const result = await build({
-    entryPoints: [new URL("./state.ts", import.meta.url).pathname],
+    stdin: {
+      contents: `export { useStore, wireEvents } from "./state.ts";
+        export { playerActions } from "./screens/Player.actions.ts";`,
+      resolveDir: new URL(".", import.meta.url).pathname,
+    },
     bundle: true, format: "esm", platform: "node", write: false,
     plugins: [{
       name: "tauri-ipc-bus",
@@ -39,7 +44,7 @@ before(async () => {
       },
     }],
   });
-  ({ useStore, wireEvents } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
+  ({ playerActions, useStore, wireEvents } = await import(`data:text/javascript;base64,${Buffer.from(result.outputFiles[0].text).toString("base64")}`));
   await wireEvents();
   initialState = useStore.getState();
 });
@@ -231,4 +236,37 @@ test("Next Up reports loading, then its items or the error", async () => {
   await useStore.getState().refreshNextUp();
   assert.equal(useStore.getState().nextUpStatus, "error");
   assert.equal(useStore.getState().nextUpError, "disk full");
+});
+
+const SAVED_SETTINGS = {
+  record_distance: true,
+  cadence_nag: { enabled: true, limit_unit: "percent", below_target_pct: 8 },
+};
+
+test("the Player's nagger switch takes effect before the backend answers and changes nothing else", async () => {
+  useStore.setState({ settings: SAVED_SETTINGS });
+  let sent;
+  let answer;
+  bus.handlers.update_settings = (args) => {
+    sent = args.settings;
+    return new Promise((resolve) => { answer = resolve; });
+  };
+  const switched = playerActions.setCadenceNagEnabled(false);
+  const expected = {
+    ...SAVED_SETTINGS, cadence_nag: { ...SAVED_SETTINGS.cadence_nag, enabled: false },
+  };
+  assert.deepEqual(useStore.getState().settings, expected, "a nag must stop at once");
+  assert.deepEqual(sent, expected);
+  answer(expected);
+  await switched;
+  assert.deepEqual(useStore.getState().settings, expected);
+});
+
+test("a nagger switch that cannot be saved goes back and tells the rider", async () => {
+  useStore.setState({ settings: SAVED_SETTINGS });
+  bus.handlers.update_settings = () => Promise.reject({ code: "db", message: "disk full" });
+  bus.handlers.get_settings = () => SAVED_SETTINGS;
+  await assert.rejects(playerActions.setCadenceNagEnabled(false));
+  assert.deepEqual(useStore.getState().settings, SAVED_SETTINGS);
+  assert.match(useStore.getState().toasts.at(-1).message, /disk full/);
 });
