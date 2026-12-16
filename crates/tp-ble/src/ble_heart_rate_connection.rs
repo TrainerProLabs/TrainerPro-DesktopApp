@@ -5,6 +5,7 @@ use btleplug::api::{Central as _, CentralEvent, Peripheral as _};
 use btleplug::platform::{Adapter, Peripheral};
 use futures::StreamExt;
 use tokio::sync::{broadcast, watch};
+use tracing::debug;
 
 use crate::codec;
 use crate::connection_tasks::ConnectionTasks;
@@ -40,6 +41,7 @@ impl BleHeartRateConnection {
             .events()
             .await
             .map_err(|e| BleError::Adapter(format!("adapter events: {e}")))?;
+        debug!("hrm connect: gatt connect to {:?}", peripheral.id());
         peripheral
             .connect()
             .await
@@ -48,6 +50,7 @@ impl BleHeartRateConnection {
             .discover_services()
             .await
             .map_err(|e| BleError::Transport(e.to_string()))?;
+        debug!("hrm connect: services discovered");
 
         let hrm_char = peripheral
             .characteristics()
@@ -55,6 +58,7 @@ impl BleHeartRateConnection {
             .find(|c| c.uuid == uuid_from_u16(codec::CHR_HEART_RATE_MEASUREMENT))
             .cloned()
             .ok_or_else(|| BleError::Incompatible("no Heart Rate Measurement".into()))?;
+        debug!("hrm connect: subscribing to {}", hrm_char.uuid);
         peripheral
             .subscribe(&hrm_char)
             .await
@@ -122,6 +126,7 @@ impl BleHeartRateConnection {
             }));
         }
 
+        debug!("hrm connect: ready");
         Ok(BleHeartRateConnection {
             name,
             tasks,

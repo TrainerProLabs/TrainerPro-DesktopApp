@@ -12,7 +12,7 @@ use btleplug::api::{Central, Manager as _, Peripheral as _, ScanFilter};
 use btleplug::platform::{Adapter, Manager as BtleManager, Peripheral};
 use serde::Serialize;
 use tokio::sync::{watch, Mutex, OnceCell, RwLock, RwLockReadGuard, RwLockWriteGuard};
-use tokio::time::{sleep, Duration};
+use tokio::time::{sleep, Duration, Instant};
 use tracing::debug;
 use uuid::Uuid;
 
@@ -286,6 +286,8 @@ impl DeviceManager {
             .start_scan(ScanFilter { services })
             .await
             .map_err(|e| BleError::Adapter(e.to_string()))?;
+        let scan_started_at = Instant::now();
+        debug!("saved-device scan started for {targets:?}; already found {announced:?}");
 
         let scan_result = async {
             for _ in 0..(CONNECT_SCAN_DURATION_S * SCAN_POLLS_PER_SECOND) {
@@ -314,6 +316,12 @@ impl DeviceManager {
         }
         .await;
         let _ = adapter.stop_scan().await;
+        debug!(
+            "saved-device scan ended after {:.1}s: found {scan_result:?}, cancelled={}; adapter knows {}",
+            scan_started_at.elapsed().as_secs_f32(),
+            session.stop.load(Ordering::Relaxed),
+            Self::describe_known_peripherals(adapter).await,
+        );
         sleep(Duration::from_millis(SCAN_SETTLE_MS)).await;
         scan_result
     }
@@ -391,6 +399,43 @@ impl DeviceManager {
         .await;
         let _ = adapter.stop_scan().await;
         result
+    }
+
+    /// Diagnostic summary of the adapter cache. It accumulates across scans, so
+    /// an entry proves the device was seen this launch, not that it is in range.
+    async fn describe_known_peripherals(adapter: &Adapter) -> String {
+        let peripherals = match adapter.peripherals().await {
+            Ok(peripherals) => peripherals,
+            Err(error) => return format!("unavailable ({error})"),
+        };
+        let mut descriptions = Vec::with_capacity(peripherals.len());
+        for peripheral in peripherals {
+            let properties = peripheral
+                .properties()
+                .await
+                .ok()
+                .flatten()
+                .unwrap_or_default();
+            let roles: Vec<Role> = DISCOVERABLE_ROLES
+                .into_iter()
+                .filter(|role| {
+                    role.services()
+                        .iter()
+                        .any(|service| properties.services.contains(service))
+                })
+                .collect();
+            descriptions.push(format!(
+                "{} ({:?}) as {roles:?} rssi={:?}",
+                properties.local_name.as_deref().unwrap_or("(unnamed)"),
+                peripheral.id(),
+                properties.rssi,
+            ));
+        }
+        format!(
+            "{} device(s): [{}]",
+            descriptions.len(),
+            descriptions.join(", ")
+        )
     }
 
     async fn find(adapter: &Adapter, platform_id: &str) -> Result<Peripheral, BleError> {
@@ -568,6 +613,8 @@ impl DeviceManager {
             .start_scan(filter)
             .await
             .map_err(|e| BleError::Adapter(e.to_string()))?;
+        let scan_started_at = Instant::now();
+        debug!("{role:?} scan started for {platform_id}");
         let mut found = Err(BleError::NotFound);
         for _ in 0..(secs * SCAN_POLLS_PER_SECOND) {
             if stop.load(Ordering::Relaxed) {
@@ -583,6 +630,13 @@ impl DeviceManager {
             }
         }
         let _ = adapter.stop_scan().await;
+        debug!(
+            "{role:?} scan ended after {:.1}s: found={}, cancelled={}; adapter knows {}",
+            scan_started_at.elapsed().as_secs_f32(),
+            found.is_ok(),
+            stop.load(Ordering::Relaxed),
+            Self::describe_known_peripherals(adapter).await,
+        );
         sleep(Duration::from_millis(SCAN_SETTLE_MS)).await;
         found
     }
