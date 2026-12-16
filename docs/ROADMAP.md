@@ -26,28 +26,6 @@ Manual checks below remain open until supported by live evidence.
   bounded cycling import, offline restart, and simulated execution are verified.
 - Establish macOS signing/notarization and Windows signing before broad releases.
 
-## Voice follow-ups
-
-These are follow-ups, not additional release gates.
-
-- Extend voice commands beyond the Player, with actions appropriate to each
-  screen and availability checked against its current state.
-- Improve recognition and command reliability under fan noise, varied phrasing,
-  and microphone changes, reducing missed commands and unintended actions.
-- Complete the [spoken-command](../backend/tests/e2e/scenarios/voice-player-simulated-workout.md)
-  and [runtime-discontinuity](../backend/tests/e2e/scenarios/voice-runtime-discontinuities.md)
-  scenarios, including speaker echo, focus, sleep/wake, input replacement,
-  permission revocation, and continued pointer/keyboard operation.
-- Measure long-session resource use, Player responsiveness, trainer control,
-  and end-of-speech-to-action latency on the intended hardware floor.
-- Validate voice on Windows; macOS results do not establish Windows support.
-- Pursue the [Moonshine upstream follow-ups](../vendor/moonshine-wasm/README.md#upstream-follow-ups).
-- Build an evaluation corpus only if field accuracy warrants it. The dataset
-  and model repositories `simoeswolf/TrainerPro` on Hugging Face are reserved,
-  not runtime dependencies. Establish consent, provenance, licensing, and held-out
-  evaluation first; consider training only if matching and argument parsing
-  prove insufficient.
-
 ## Player follow-ups
 
 - Have the player runtime toast a trainer loss whenever a ride is active, not

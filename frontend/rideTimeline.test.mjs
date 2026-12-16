@@ -26,7 +26,7 @@ before(async () => {
     createRideTimelineState,
     observePlayerState,
     observeTrainerStatus,
-  } = await loadTypeScriptModule("../rideTimeline.ts"));
+  } = await loadTypeScriptModule("./rideTimeline.ts"));
 });
 
 function player(phase, session = "ride-1") {

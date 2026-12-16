@@ -9,7 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { ipc, type AppError, type ControllerInputEvent, type WorkoutSegmentRow } from "../ipc";
 import { useStore } from "../state";
-import { createControllerInputHandler } from "../voice/controllerInput";
+import { createControllerInputHandler } from "../controllerInput";
 import { ExpandIcon } from "../components/MetricIcons";
 import { HUD_DONE_HOLD_S, hudGridColumns, hudView, type HudCell } from "../miniHud";
 import { useIntervalClock } from "../intervalClock";
@@ -131,15 +131,10 @@ export default function MiniHud() {
   }, []);
 
   // The main window is hidden while the HUD is up, so its controller
-  // handler ignores input; pause/resume lands here instead. Push-to-talk
-  // needs the main window's voice capture and is not available in mini mode.
+  // handler ignores input; pause/resume lands here instead.
   useEffect(() => {
     let disposed = false;
-    const noop = () => undefined;
     const input = createControllerInputHandler({
-      begin: noop,
-      finish: noop,
-      cancel: noop,
       visible: () => document.visibilityState === "visible",
       pauseResume: () => {
         const current = useStore.getState().player;

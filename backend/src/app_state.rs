@@ -103,8 +103,6 @@ fn load_sources(saved_sources: Option<&str>) -> HashMap<String, SourceConfig> {
 pub struct Settings {
     pub profile: Profile,
     pub record_distance: bool,
-    /// Voice can be disabled independently of microphone permission.
-    pub voice_enabled: bool,
     pub intensity_default: f64,
     /// Extra folder FIT files are copied to at ride end (friendly names).
     /// None = app data dir only.
@@ -112,10 +110,6 @@ pub struct Settings {
     pub export_dir: Option<String>,
     /// Workout-library providers, keyed by id (see `SourceConfig`).
     pub sources: HashMap<String, SourceConfig>,
-}
-
-const fn default_voice_enabled() -> bool {
-    true
 }
 
 impl Settings {
@@ -130,7 +124,6 @@ impl Default for Settings {
         Settings {
             profile: Profile::default(),
             record_distance: true,
-            voice_enabled: default_voice_enabled(),
             intensity_default: 1.0,
             export_dir: None,
             sources: default_sources(),
@@ -165,11 +158,6 @@ fn load_settings(conn: &Connection) -> Settings {
     if let Some(v) = get("record_distance") {
         s.record_distance = v == "true";
     }
-    if let Some(v) = get("voice_enabled") {
-        if let Ok(enabled) = v.parse() {
-            s.voice_enabled = enabled;
-        }
-    }
     if let Some(v) = get("intensity_default") {
         if let Ok(i) = v.parse() {
             s.intensity_default = i;
@@ -190,11 +178,6 @@ fn save_settings(conn: &Connection, s: &Settings) -> Result<(), rusqlite::Error>
         conn,
         "record_distance",
         if s.record_distance { "true" } else { "false" },
-    )?;
-    db::settings::set(
-        conn,
-        "voice_enabled",
-        if s.voice_enabled { "true" } else { "false" },
     )?;
     db::settings::set(conn, "intensity_default", &s.intensity_default.to_string())?;
     db::settings::set(conn, "export_dir", s.export_dir.as_deref().unwrap_or(""))?;
@@ -233,34 +216,10 @@ mod tests {
     }
 
     #[test]
-    fn install_without_voice_key_defaults_enabled() {
-        let conn = settings_connection();
-        assert!(load_settings(&conn).voice_enabled);
-    }
-
-    #[test]
-    fn settings_update_requires_voice_and_sources() {
-        for field in ["voice_enabled", "sources"] {
-            let mut payload = serde_json::to_value(Settings::default()).unwrap();
-            payload.as_object_mut().unwrap().remove(field);
-            assert!(
-                serde_json::from_value::<Settings>(payload).is_err(),
-                "{field}"
-            );
-        }
-    }
-
-    #[test]
-    fn voice_enabled_round_trips_through_settings_owner() {
-        let conn = settings_connection();
-        let mut settings = load_settings(&conn);
-        settings.voice_enabled = false;
-        save_settings(&conn, &settings).unwrap();
-        assert!(!load_settings(&conn).voice_enabled);
-
-        settings.voice_enabled = true;
-        save_settings(&conn, &settings).unwrap();
-        assert!(load_settings(&conn).voice_enabled);
+    fn settings_update_requires_sources() {
+        let mut payload = serde_json::to_value(Settings::default()).unwrap();
+        payload.as_object_mut().unwrap().remove("sources");
+        assert!(serde_json::from_value::<Settings>(payload).is_err());
     }
 
     #[test]

@@ -78,10 +78,9 @@ trainer input without automatic fallback. Disconnecting or forgetting the active
 paired controller disables input; disconnect retains its pairing. Forgetting an
 inactive pairing leaves trainer controls active.
 
-Wahoo left steering and Ride A pause/resume; hold right steering or Ride Y to talk.
-Other buttons are unassigned. Controller loss cancels a hold without pausing the
-ride; recovery requires a fresh press. Protocol support targets BIKE SHIFT and
-Ride firmware 1.2.0. Bridged or separate-side Ride connections, music controls,
+Wahoo left steering and Ride A pause/resume; other buttons are unassigned.
+Controller loss does not pause the ride; recovery requires a fresh press. Protocol
+support targets BIKE SHIFT and Ride firmware 1.2.0. Bridged or separate-side Ride connections, music controls,
 and virtual shifting are excluded. Simulators implement the same device contracts
 but do not establish physical compatibility or recovery.
 
@@ -92,10 +91,11 @@ start, pause, explicit resume, skip, end, ERG toggling, and 50–150% intensity.
 Steady/ramp power, free ride, cadence targets, and coaching cues are supported.
 Right-clicking the graph selects any interval before or during riding. Leaving
 an interval and passing over others records skips; revisiting records another
-attempt and, when ridden, another activity segment.
+attempt and, when ridden, another activity segment. Skipping while paused advances
+without restarting the trainer.
 
-Keyboard controls: hold Space to talk, `s` to skip, `e` to toggle ERG, `d` to
-expand or collapse ride stats, `m` for the mini HUD, and Up/Down for intensity.
+Keyboard controls: `s` to skip, `e` to toggle ERG, `d` to expand or collapse ride
+stats, `m` for the mini HUD, and Up/Down for intensity.
 Space never starts, pauses, or resumes a ride.
 
 Ride stats (average power, NP, TSS, session EF, calories) sit in one row under
@@ -126,9 +126,8 @@ intensity, which the trainer does not. ERG off and an open interval are named in
 the watts label; intensity shows in the control bar. It parks in the screen's top-right corner and can be dragged. The HUD
 is a mode, not a second app: closing either window closes or restores the
 other, the Dock icon always brings the full window back, and a paired
-controller's pause/resume button keeps working while push-to-talk waits for
-the full Player. The bar's hide button puts the HUD away as well, for riders
-who want TrainerPro out of sight entirely. Hovering reveals a
+controller's pause/resume button keeps working. The bar's hide button puts the
+HUD away as well, for riders who want TrainerPro out of sight entirely. Hovering reveals a
 control bar in a pill below the strip, leaving the cells and target line
 uncovered: pause or resume, skip, intensity, ERG, hide, and back to the Player.
 The bar stays up while paused, while the trainer reconnects, and after the ride
@@ -211,7 +210,7 @@ measurements; zero-duration averages are absent. Live speed/distance is not disp
 
 ## Settings and connections
 
-Settings manages FTP, weight, distance recording, FIT export, voice, libraries,
+Settings manages FTP, weight, distance recording, FIT export, libraries,
 and provider connections. [Integrations](integrations.md) defines account setup,
 inbound Garmin and Harness schedules, Garmin and Harness sign-in, manual Garmin
 uploads, and disconnect behavior.
@@ -225,25 +224,7 @@ Provider errors expose sync health; invalid credentials direct riders to Setting
 without revealing secrets. Commands provide stable error codes and readable
 messages; asynchronous runtime outcomes use the shared toast path.
 
-## Workout voice and timeline
-
-Voice defaults on, checks/requests microphone permission at startup, and immediately
-releases the permission-check stream. Bundled models run on-device without runtime
-downloads; audio/transcripts are neither stored nor sent.
-
-Holding Space in a focused Player, or a mapped controller button in a visible
-Player (even unfocused), captures one utterance. Losing focus cancels keyboard
-capture; hidden/minimized windows cannot capture. Release submits at most one
-validated command; silence and speech pauses do nothing. Capture cancels
-after 15 seconds, on Player exit, disable, input loss, or release during microphone
-startup. Pending interpretation is discarded; recovery requires a fresh press.
-
-Voice shares UI actions for start, pause, resume, skip, intensity, and ERG.
-End-like commands pause and require manual completion. Skip while paused advances
-without restarting the trainer. Disabling voice releases microphone and models;
-idle releases the microphone while keeping models ready. Errors must preserve
-pointer/keyboard operation. Repeated failures expose Retry and Settings disable;
-missing models identify the failing source without blocking the Player.
+## Workout timeline
 
 During a ride the left panel is a lap table: one row per finished interval
 attempt, then the current interval, then the intervals to come, with the target
@@ -261,9 +242,7 @@ A block the rider is not in folds whole. Clicking a fold lists its rows until
 clicked again, for the rest of the ride; a Go To into a folded rep makes it
 the rep being ridden. A block holding a nested repeat lists its own rows,
 while the inner blocks fold. The list keeps the current row in view unless the
-rider scrolls away. With voice on, the talk bar sits under the table and shows
-listening, what was heard and what it did, or why nothing matched; with voice
-off it is absent. A midpoint handle collapses the panel; the choice persists
+rider scrolls away. A midpoint handle collapses the panel; the choice persists
 across rides. Command failures, the runtime's trainer-loss pause, a trainer
-loss during the rider's own pause, trainer reconnection, voice outages, and
-workout text cues show as toasts; a cue stays for its display time.
+loss during the rider's own pause, trainer reconnection, and workout text cues
+show as toasts; a cue stays for its display time.

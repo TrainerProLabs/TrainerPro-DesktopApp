@@ -60,7 +60,6 @@ Run the checks that match what you changed:
 | Rust                                 | `cargo fmt --all -- --check`, then `cargo test --workspace`   |
 | Frontend                             | `npm run test:frontend`, then `npm run build`                 |
 | Rust payloads or `frontend/ipc.ts`   | both rows above                                               |
-| Voice commands or matching           | `npm run voice:conformance`                                   |
 | UI behavior                          | the matching scenario in `backend/tests/e2e/scenarios/`       |
 | Packaging, or a UI feature completed | the scenario against `npm run tauri:qa:build -- --bundles app` |
 
