@@ -262,7 +262,8 @@ test("the Player's nagger switch takes effect before the backend answers and cha
   assert.deepEqual(useStore.getState().settings, expected);
 });
 
-test("a nagger switch that cannot be saved goes back and tells the rider", async () => {
+test("a nagger switch that cannot be saved goes back and tells the rider", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] }); // the toast's own dismissal
   useStore.setState({ settings: SAVED_SETTINGS });
   bus.handlers.update_settings = () => Promise.reject({ code: "db", message: "disk full" });
   bus.handlers.get_settings = () => SAVED_SETTINGS;
