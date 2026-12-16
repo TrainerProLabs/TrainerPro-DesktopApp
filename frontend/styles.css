@@ -483,7 +483,6 @@ button.big {
   max-height: 100vh;
   display: flex;
   flex-direction: column;
-  gap: 10px;
   padding: 14px 10px;
   background: var(--bg2);
   border-right: 1px solid var(--border);

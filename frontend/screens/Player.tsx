@@ -11,11 +11,8 @@ import {
   primeSounds,
   setMuted,
 } from "../sounds";
-import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import type { ControllerInputEvent } from "../ipc";
-import { createControllerInputHandler } from "../controllerInput";
-import { playerActions } from "./Player.actions";
+import { playerActions, useControllerPauseResume } from "./Player.actions";
 import { useIntervalClock } from "../intervalClock";
 
 const STATS_KEY = "trainerpro.player.stats";
@@ -60,6 +57,8 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
     pushToast,
     clearRideTimeline,
   } = useStore();
+  useControllerPauseResume(settlePlayerAction);
+
   /** Both clocks show elapsed by default; clicking one toggles it to remaining.
       The interval clock's direction is shared with the mini HUD. */
   const [showRemaining, setShowRemaining] = useState(false);
@@ -117,25 +116,6 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
     document.addEventListener("visibilitychange", onVisibility);
     return () => document.removeEventListener("visibilitychange", onVisibility);
   }, [ridePhase]);
-
-  useEffect(() => {
-    let disposed = false;
-    const input = createControllerInputHandler({
-      visible: () => document.visibilityState === "visible",
-      pauseResume: () => {
-        const current = useStore.getState().player;
-        if (current?.phase === "riding") settlePlayerAction(playerActions.pauseRide());
-        else if (current?.phase === "paused") settlePlayerAction(playerActions.resumeRide());
-      },
-    });
-    const subscription = listen<ControllerInputEvent>("controller_input", ({ payload }) => {
-      if (!disposed) input(payload);
-    });
-    return () => {
-      disposed = true;
-      void subscription.then((unlisten) => unlisten());
-    };
-  }, []);
 
   // Countdown into each segment boundary. State arrives about once a second,
   // so arm a timer as soon as the boundary is within a tick of the lead-in and
