@@ -224,6 +224,7 @@ impl FtmsTrainerConnection {
             .cp_op(codec::request_control(), codec::CP_REQUEST_CONTROL)
             .await?;
         trainer.status_tx.send_replace(ConnectionStatus::Connected);
+        debug!("ftms connect: ready");
 
         // On CoreBluetooth, a peripheral notification stream can remain open
         // after link loss. The adapter event is the authoritative disconnect
