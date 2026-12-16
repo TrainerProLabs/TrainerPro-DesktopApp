@@ -10,6 +10,8 @@ export interface PlayerActionCommands {
   goToSegment: (index: number) => Promise<void>;
   setIntensity: (intensity: number) => Promise<void>;
   setErg: (enabled: boolean) => Promise<void>;
+  /** Switch the cadence nagger, mid-ride included; the choice is saved. */
+  setCadenceNagEnabled: (enabled: boolean) => Promise<void>;
 }
 
 export const INTENSITY_PERCENT_MIN = 50;
@@ -30,6 +32,21 @@ async function runPlayerAction(execute: () => Promise<void>): Promise<void> {
   }
 }
 
+/** The store changes first so the Player reacts at once, and goes back to what
+    the backend has if saving fails. */
+async function saveCadenceNagEnabled(enabled: boolean): Promise<void> {
+  const { settings, refreshSettings } = useStore.getState();
+  if (!settings) return;
+  const next = { ...settings, cadence_nag: { ...settings.cadence_nag, enabled } };
+  useStore.setState({ settings: next });
+  try {
+    await ipc.updateSettings(next);
+  } catch (error) {
+    await refreshSettings().catch(() => undefined);
+    throw error;
+  }
+}
+
 function boundedIntensity(intensity: number): number {
   return Math.min(
     INTENSITY_PERCENT_MAX / PERCENT_SCALE,
@@ -45,4 +62,5 @@ export const playerActions: PlayerActionCommands = {
   goToSegment: (index) => runPlayerAction(() => ipc.goToSegment(index)),
   setIntensity: (intensity) => runPlayerAction(() => ipc.setIntensity(boundedIntensity(intensity))),
   setErg: (enabled) => runPlayerAction(() => ipc.setErg(enabled)),
+  setCadenceNagEnabled: (enabled) => runPlayerAction(() => saveCadenceNagEnabled(enabled)),
 };

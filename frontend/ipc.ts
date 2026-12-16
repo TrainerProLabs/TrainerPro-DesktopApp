@@ -113,6 +113,15 @@ export interface RideTracePoint {
   cadence_rpm: number | null;
 }
 
+/** One nag, emitted as `cadence_nag` to every window when it is due. */
+export interface CadenceNag {
+  direction: "too_slow" | "too_fast";
+  target_cadence_rpm: number;
+  shake_enabled: boolean;
+  /** Null when the pacer is off. */
+  pacer_volume_pct: number | null;
+}
+
 /** Live outcome of a workout-segment attempt, including entirely skipped attempts. */
 export interface WorkoutSegmentResult {
   workout_session_id: string;
@@ -204,6 +213,25 @@ export interface SourceConfig {
   values: Record<string, string>;
 }
 
+/** When and how the rider is nagged about cadence (Rust CadenceNagSettings).
+    The backend clamps every number to its supported range. */
+export interface CadenceNagSettings {
+  enabled: boolean;
+  /** Which pair of limits applies; the other pair is kept for switching back. */
+  limit_unit: "rpm" | "percent";
+  below_target_rpm: number;
+  above_target_rpm: number;
+  below_target_pct: number;
+  above_target_pct: number;
+  first_nag_delay_s: number;
+  repeat_interval_s: number;
+  /** Nags before giving up until the rider recovers; null never gives up. */
+  max_nags: number | null;
+  shake_enabled: boolean;
+  pacer_enabled: boolean;
+  pacer_volume_pct: number;
+}
+
 export interface Settings {
   profile: Profile;
   record_distance: boolean;
@@ -211,6 +239,7 @@ export interface Settings {
   export_dir: string | null;
   /** Workout-library providers keyed by id (woz, …). */
   sources: Record<string, SourceConfig>;
+  cadence_nag: CadenceNagSettings;
 }
 
 export type ProviderCapability = "planning" | "activities";
@@ -392,6 +421,8 @@ export const ipc = {
   /** Size the HUD window for the control bar and caption below the strip. */
   setMiniHudLayout: (layout: { controlBarVisible: boolean; captionVisible: boolean }) =>
     invoke<void>("set_mini_hud_layout", layout),
+  /** Shake the HUD window in place; dragging it cancels the shake. */
+  shakeMiniHud: () => invoke<void>("shake_mini_hud"),
   getPlayerWorkoutProfile: (workoutSessionId: string) =>
     invoke<PlayerWorkoutProfile | null>("get_player_workout_profile", { workoutSessionId }),
 

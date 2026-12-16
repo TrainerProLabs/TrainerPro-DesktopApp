@@ -5,6 +5,7 @@
 //! Everything here is unit-testable without hardware.
 
 pub mod build;
+pub mod cadence_nag;
 pub mod consts;
 pub mod engine;
 pub mod fit;

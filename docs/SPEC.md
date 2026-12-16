@@ -141,6 +141,34 @@ Amber marks something the rider changed (pause, intensity, ERG off), red marks
 a sensor problem, and the zone colour appears only on the power number.
 Escape, `m`, a double-click, or the bar's back button closes the HUD and
 brings the main window back.
+
+### Cadence nagger
+
+Off by default. When on, riding an interval with a cadence target at or beyond a
+low or high limit nags the rider: the mini HUD shakes, or the Player's rpm
+reading does, and a pacer ticks the **target** cadence, one tick per pedal turn
+for about 4 seconds, higher when the rider is too slow and lower when too fast.
+
+Limits are 7 rpm either side of the target by default, or a percentage of it. The
+first nag comes after 3 seconds off target and repeats every 8 seconds, up to
+three times. Nagging ends when cadence is back within 5 % of the target or past
+it, and always at least 2 rpm inside the limit, so hovering at a limit neither
+restarts nor silences it. Swinging from too slow to too fast starts over.
+
+It never nags while paused, without a cadence reading, or below 30 rpm, which
+counts as not pedalling. The first 5 seconds of an interval or after a resume are
+quiet, as are an interval's last 7 seconds, which leaves the pacer clear of the
+countdown. With the default timing, an interval of 15 seconds or less never nags.
+
+The pacer follows the Player's sound button and stops as soon as the ride pauses
+or ends, the interval changes, or the nagger is turned off. Dragging the HUD
+cancels a shake, and nothing shakes when the system asks for reduced motion.
+**Nag** beside the sound button turns the nagger on or off mid-ride, at once;
+from the HUD, return to the Player first. Limits, timing, the maximum, shake,
+pacer and volume are in Settings, **Cadence**, which can preview the pacer.
+
+### Player display
+
 The Player shows interval and ride clocks, targets, power, cadence, heart rate,
 work, average/normalized power, intensity factor, and training stress.
 
@@ -210,7 +238,7 @@ measurements; zero-duration averages are absent. Live speed/distance is not disp
 
 ## Settings and connections
 
-Settings manages FTP, weight, distance recording, FIT export, libraries,
+Settings manages FTP, weight, distance recording, the cadence nagger, FIT export, libraries,
 and provider connections. [Integrations](integrations.md) defines account setup,
 inbound Garmin and Harness schedules, Garmin and Harness sign-in, manual Garmin
 uploads, and disconnect behavior.

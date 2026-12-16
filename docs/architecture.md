@@ -134,6 +134,14 @@ recording and the Player's lap table share one transition source; the same
 per-segment accumulator supplies the current interval's running averages in
 `PlayerState`.
 
+Cadence nagging is decided once, by a pure rule in `tp-core` that the runtime
+steps on each riding tick; the engine never sees measurements. The resulting
+`cadence_nag` event reaches both windows. The main window plays the pacer even
+while the HUD hides it, scheduling every tick ahead on the audio clock because
+timers in a hidden window may be throttled. The HUD asks the backend, which owns
+its window geometry, to shake it. Saving settings also updates the nagger of a
+ride in progress; a ride otherwise keeps the settings it loaded with.
+
 ## Recording and Activity finalization
 
 Loading the Player creates a session ID and snapshots the workout. Samples and

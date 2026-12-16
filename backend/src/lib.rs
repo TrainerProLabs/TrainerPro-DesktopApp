@@ -114,6 +114,7 @@ pub fn register<Rt: Runtime>(builder: tauri::Builder<Rt>) -> tauri::Builder<Rt> 
             commands::mini_hud::close_mini_hud,
             commands::mini_hud::hide_mini_hud,
             commands::mini_hud::set_mini_hud_layout,
+            commands::mini_hud::shake_mini_hud,
             commands::providers::list_provider_connections,
             commands::providers::refresh_provider_plans,
             commands::providers::disconnect_provider,

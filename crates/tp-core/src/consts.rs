@@ -37,3 +37,16 @@ pub const WORKOUT_REPEAT_COUNT_MAX: u32 = 100;
 pub const WORKOUT_REPEAT_DEPTH_MAX: usize = 8;
 /// Largest flat workout the semantic compiler will allocate.
 pub const WORKOUT_EXECUTABLE_SEGMENTS_MAX: u64 = 10_000;
+/// Below this the rider is stopping or coasting, not missing a cadence target.
+pub const CADENCE_NAG_MIN_PEDALLING_RPM: u16 = 30;
+/// Time to settle after an interval begins or riding resumes.
+pub const CADENCE_NAG_SETTLE_MS: u64 = 5_000;
+/// Quiet end of an interval: the pacer (`PACER_DURATION_S` in
+/// `frontend/sounds.ts`) must finish before the countdown (`COUNTDOWN_LEAD_S`
+/// there) begins.
+pub const CADENCE_NAG_QUIET_END_MS: u64 = 7_000;
+/// Nagging ends within this fraction of the target, where the mini HUD says
+/// "hold" (`HUD_ON_TARGET_TOLERANCE` in `frontend/miniHud.ts`).
+pub const CADENCE_NAG_RECOVERY_TOLERANCE: f64 = 0.05;
+/// ...and always at least this far inside the limit that started it.
+pub const CADENCE_NAG_RECOVERY_INSIDE_LIMIT_RPM: f64 = 2.0;

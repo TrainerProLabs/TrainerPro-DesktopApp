@@ -1,11 +1,13 @@
 //! Managed application state plus profile and settings access.
 
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
 use rusqlite::Connection;
 use serde::{Deserialize, Serialize};
+use tp_core::cadence_nag::{CadenceMargin, CadenceNagRule};
 
 use crate::database as db;
 use crate::device_hub::DeviceHub;
@@ -99,6 +101,109 @@ fn load_sources(saved_sources: Option<&str>) -> HashMap<String, SourceConfig> {
     sources
 }
 
+const MILLIS_PER_SECOND: u64 = 1_000;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CadenceLimitUnit {
+    Rpm,
+    Percent,
+}
+
+/// When and how the rider is nagged about cadence. The limits keep a value per
+/// unit so switching units does not lose the other one. Ranges and choices are
+/// mirrored by the inputs in `frontend/cadenceNag.ts`.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CadenceNagSettings {
+    pub enabled: bool,
+    pub limit_unit: CadenceLimitUnit,
+    pub below_target_rpm: u16,
+    pub above_target_rpm: u16,
+    pub below_target_pct: u16,
+    pub above_target_pct: u16,
+    pub first_nag_delay_s: u16,
+    pub repeat_interval_s: u16,
+    /// Nags before giving up until the rider recovers; `None` never gives up.
+    pub max_nags: Option<u32>,
+    pub shake_enabled: bool,
+    pub pacer_enabled: bool,
+    pub pacer_volume_pct: u16,
+}
+
+impl Default for CadenceNagSettings {
+    fn default() -> Self {
+        CadenceNagSettings {
+            enabled: false,
+            limit_unit: CadenceLimitUnit::Rpm,
+            below_target_rpm: 7,
+            above_target_rpm: 7,
+            below_target_pct: 10,
+            above_target_pct: 10,
+            first_nag_delay_s: 3,
+            repeat_interval_s: 8,
+            max_nags: Some(3),
+            shake_enabled: true,
+            pacer_enabled: true,
+            pacer_volume_pct: 60,
+        }
+    }
+}
+
+impl CadenceNagSettings {
+    const MARGIN_RANGE: RangeInclusive<u16> = 3..=25;
+    const FIRST_NAG_DELAY_S_RANGE: RangeInclusive<u16> = 1..=10;
+    /// The minimum outlasts the pacer (`PACER_DURATION_S` in
+    /// `frontend/sounds.ts`), so one nag never ticks over the next.
+    const REPEAT_INTERVAL_S_RANGE: RangeInclusive<u16> = 5..=30;
+    const PACER_VOLUME_PCT_RANGE: RangeInclusive<u16> = 5..=100;
+    const MAX_NAGS_CHOICES: [u32; 3] = [1, 3, 5];
+
+    /// Every value brought inside its supported range.
+    fn clamped(self) -> Self {
+        let within =
+            |value: u16, range: RangeInclusive<u16>| value.clamp(*range.start(), *range.end());
+        let [.., most_nags] = Self::MAX_NAGS_CHOICES;
+        Self {
+            below_target_rpm: within(self.below_target_rpm, Self::MARGIN_RANGE),
+            above_target_rpm: within(self.above_target_rpm, Self::MARGIN_RANGE),
+            below_target_pct: within(self.below_target_pct, Self::MARGIN_RANGE),
+            above_target_pct: within(self.above_target_pct, Self::MARGIN_RANGE),
+            first_nag_delay_s: within(self.first_nag_delay_s, Self::FIRST_NAG_DELAY_S_RANGE),
+            repeat_interval_s: within(self.repeat_interval_s, Self::REPEAT_INTERVAL_S_RANGE),
+            max_nags: self.max_nags.map(|max_nags| {
+                Self::MAX_NAGS_CHOICES
+                    .into_iter()
+                    .find(|choice| *choice >= max_nags)
+                    .unwrap_or(most_nags)
+            }),
+            pacer_volume_pct: within(self.pacer_volume_pct, Self::PACER_VOLUME_PCT_RANGE),
+            ..self
+        }
+    }
+
+    /// The rule to ride by; `None` while the nagger is off.
+    pub fn rule(&self) -> Option<CadenceNagRule> {
+        let (below_target, above_target) = match self.limit_unit {
+            CadenceLimitUnit::Rpm => (
+                CadenceMargin::Rpm(self.below_target_rpm.into()),
+                CadenceMargin::Rpm(self.above_target_rpm.into()),
+            ),
+            CadenceLimitUnit::Percent => (
+                CadenceMargin::PercentOfTarget(self.below_target_pct.into()),
+                CadenceMargin::PercentOfTarget(self.above_target_pct.into()),
+            ),
+        };
+        self.enabled.then(|| CadenceNagRule {
+            below_target,
+            above_target,
+            first_nag_delay_ms: u64::from(self.first_nag_delay_s) * MILLIS_PER_SECOND,
+            repeat_interval_ms: u64::from(self.repeat_interval_s) * MILLIS_PER_SECOND,
+            max_nags: self.max_nags,
+        })
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
     pub profile: Profile,
@@ -110,6 +215,7 @@ pub struct Settings {
     pub export_dir: Option<String>,
     /// Workout-library providers, keyed by id (see `SourceConfig`).
     pub sources: HashMap<String, SourceConfig>,
+    pub cadence_nag: CadenceNagSettings,
 }
 
 impl Settings {
@@ -127,6 +233,7 @@ impl Default for Settings {
             intensity_default: 1.0,
             export_dir: None,
             sources: default_sources(),
+            cadence_nag: CadenceNagSettings::default(),
         }
     }
 }
@@ -145,6 +252,15 @@ impl AppState {
     pub fn activities_dir(&self) -> PathBuf {
         self.data_dir.join("activities")
     }
+}
+
+/// Saved nagger choices, or the defaults (off) when missing or unreadable.
+/// Clamping here covers every reader, whatever was stored.
+fn load_cadence_nag(saved: Option<&str>) -> CadenceNagSettings {
+    saved
+        .and_then(|json| serde_json::from_str::<CadenceNagSettings>(json).ok())
+        .unwrap_or_default()
+        .clamped()
 }
 
 fn load_settings(conn: &Connection) -> Settings {
@@ -169,6 +285,7 @@ fn load_settings(conn: &Connection) -> Settings {
         }
     }
     s.sources = load_sources(get("sources").as_deref());
+    s.cadence_nag = load_cadence_nag(get("cadence_nag").as_deref());
     s
 }
 
@@ -182,6 +299,11 @@ fn save_settings(conn: &Connection, s: &Settings) -> Result<(), rusqlite::Error>
     db::settings::set(conn, "intensity_default", &s.intensity_default.to_string())?;
     db::settings::set(conn, "export_dir", s.export_dir.as_deref().unwrap_or(""))?;
     db::settings::set(conn, "sources", &serde_json::to_string(&s.sources).unwrap())?;
+    db::settings::set(
+        conn,
+        "cadence_nag",
+        &serde_json::to_string(&s.cadence_nag).unwrap(),
+    )?;
     Ok(())
 }
 
