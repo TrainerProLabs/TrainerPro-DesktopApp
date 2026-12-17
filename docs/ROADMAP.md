@@ -53,6 +53,8 @@ Manual checks below remain open until supported by live evidence.
 
 ## Later — adaptive coaching
 
+- Explore an in-workout agent that riders interact with through on-screen
+  buttons or a paired controller.
 - Develop and integrate a separate AI planning service as a plan source and,
   when supported, an Activity destination, following
   [the provider direction](PRODUCT.md#provider-direction).

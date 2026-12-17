@@ -5,21 +5,14 @@
 // the same store the Player does — the backend emits every event to both
 // windows — and sends the same player commands.
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import {
-  ipc,
-  type AppError,
-  type CadenceNag,
-  type ControllerInputEvent,
-  type WorkoutSegmentRow,
-} from "../ipc";
+import { ipc, type AppError, type CadenceNag, type WorkoutSegmentRow } from "../ipc";
 import { useStore } from "../state";
-import { createControllerInputHandler } from "../controllerInput";
 import { ExpandIcon } from "../components/MetricIcons";
 import { HUD_DONE_HOLD_S, hudGridColumns, hudView, type HudCell } from "../miniHud";
 import { useIntervalClock } from "../intervalClock";
-import { playerActions } from "./Player.actions";
+import { playerActions, useControllerPauseResume } from "./Player.actions";
 import { prefersReducedMotion } from "../cadenceNag";
 
 /** How long an action error stays in the bar slot. */
@@ -32,12 +25,6 @@ const MS_PER_S = 1_000;
 interface Cue {
   message: string;
   until: number;
-}
-
-function settle(action: Promise<void>, onError: (message: string) => void): void {
-  void action.catch((error: unknown) => {
-    onError((error as AppError)?.message ?? String(error));
-  });
 }
 
 function Cell({
@@ -151,28 +138,6 @@ export default function MiniHud() {
     };
   }, []);
 
-  // The main window is hidden while the HUD is up, so its controller
-  // handler ignores input; pause/resume lands here instead.
-  useEffect(() => {
-    let disposed = false;
-    const input = createControllerInputHandler({
-      visible: () => document.visibilityState === "visible",
-      pauseResume: () => {
-        const current = useStore.getState().player;
-        if (current?.phase === "riding") act(playerActions.pauseRide());
-        else if (current?.phase === "paused") act(playerActions.resumeRide());
-      },
-    });
-    const subscription = listen<ControllerInputEvent>("controller_input", ({ payload }) => {
-      if (!disposed) input(payload);
-    });
-    return () => {
-      disposed = true;
-      void subscription.then((unlisten) => unlisten());
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
   useEffect(() => {
     return () => {
       if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
@@ -219,15 +184,14 @@ export default function MiniHud() {
     return () => window.clearInterval(timer);
   }, [rideOver]);
 
-  function showError(message: string) {
-    setError(message);
-    if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
-    errorTimer.current = window.setTimeout(() => setError(null), ERROR_DISPLAY_MS);
-  }
-
-  function act(action: Promise<void>) {
-    settle(action, showError);
-  }
+  const act = useCallback((action: Promise<void>) => {
+    void action.catch((error: unknown) => {
+      setError((error as AppError)?.message ?? String(error));
+      if (errorTimer.current !== null) window.clearTimeout(errorTimer.current);
+      errorTimer.current = window.setTimeout(() => setError(null), ERROR_DISPLAY_MS);
+    });
+  }, []);
+  useControllerPauseResume(act);
 
   function backToPlayer() {
     void ipc.closeMiniHud().catch(() => undefined);

@@ -8,11 +8,11 @@ interface ControllerBinding {
 const bindings: Record<ControllerProfile, ControllerBinding> = {
   wahoo_virtual_bike: {
     pauseResume: "left_steer",
-    help: "Left steering: pause/resume",
+    help: "Left steering to pause or resume",
   },
   zwift_ride: {
     pauseResume: "a",
-    help: "A: pause/resume",
+    help: "Press A to pause or resume",
   },
 };
 

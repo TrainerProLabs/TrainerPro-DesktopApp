@@ -1,22 +1,12 @@
-import { type AppError, ipc } from "../ipc";
+import { listen } from "@tauri-apps/api/event";
+import { useEffect } from "react";
+import { createControllerInputHandler } from "../controllerInput";
+import { type AppError, type ControllerInputEvent, ipc } from "../ipc";
 import { useStore } from "../state";
 
-export interface PlayerActionCommands {
-  startRide: () => Promise<void>;
-  pauseRide: () => Promise<void>;
-  resumeRide: () => Promise<void>;
-  skipSegment: () => Promise<void>;
-  /** Jump to the start of interval `index`. */
-  goToSegment: (index: number) => Promise<void>;
-  setIntensity: (intensity: number) => Promise<void>;
-  setErg: (enabled: boolean) => Promise<void>;
-  /** Switch the cadence nagger, mid-ride included; the choice is saved. */
-  setCadenceNagEnabled: (enabled: boolean) => Promise<void>;
-}
-
-export const INTENSITY_PERCENT_MIN = 50;
-export const INTENSITY_PERCENT_MAX = 150;
-export const PERCENT_SCALE = 100;
+const INTENSITY_PERCENT_MIN = 50;
+const INTENSITY_PERCENT_MAX = 150;
+const PERCENT_SCALE = 100;
 
 function errorMessage(error: unknown): string {
   return (error as AppError)?.message ?? (error instanceof Error ? error.message : String(error));
@@ -54,13 +44,33 @@ function boundedIntensity(intensity: number): number {
   );
 }
 
-export const playerActions: PlayerActionCommands = {
+export const playerActions = {
   startRide: () => runPlayerAction(ipc.startRide),
   pauseRide: () => runPlayerAction(ipc.pauseRide),
   resumeRide: () => runPlayerAction(ipc.resumeRide),
   skipSegment: () => runPlayerAction(ipc.skipSegment),
-  goToSegment: (index) => runPlayerAction(() => ipc.goToSegment(index)),
-  setIntensity: (intensity) => runPlayerAction(() => ipc.setIntensity(boundedIntensity(intensity))),
-  setErg: (enabled) => runPlayerAction(() => ipc.setErg(enabled)),
-  setCadenceNagEnabled: (enabled) => runPlayerAction(() => saveCadenceNagEnabled(enabled)),
+  goToSegment: (index: number) => runPlayerAction(() => ipc.goToSegment(index)),
+  setIntensity: (intensity: number) => runPlayerAction(() => ipc.setIntensity(boundedIntensity(intensity))),
+  setErg: (enabled: boolean) => runPlayerAction(() => ipc.setErg(enabled)),
+  /** Switch the cadence nagger, mid-ride included; the choice is saved. */
+  setCadenceNagEnabled: (enabled: boolean) => runPlayerAction(() => saveCadenceNagEnabled(enabled)),
 };
+
+/** Both windows receive button events. Only the visible Player or HUD acts. */
+export function useControllerPauseResume(settle: (action: Promise<void>) => void) {
+  useEffect(() => {
+    let disposed = false;
+    const input = createControllerInputHandler(() => {
+      const phase = useStore.getState().player?.phase;
+      if (phase === "riding") settle(playerActions.pauseRide());
+      else if (phase === "paused") settle(playerActions.resumeRide());
+    });
+    const subscription = listen<ControllerInputEvent>("controller_input", ({ payload }) => {
+      if (!disposed) input(payload, document.visibilityState === "visible");
+    });
+    return () => {
+      disposed = true;
+      void subscription.then((unlisten) => unlisten());
+    };
+  }, [settle]);
+}

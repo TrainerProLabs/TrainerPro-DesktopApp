@@ -78,11 +78,13 @@ trainer input without automatic fallback. Disconnecting or forgetting the active
 paired controller disables input; disconnect retains its pairing. Forgetting an
 inactive pairing leaves trainer controls active.
 
-Wahoo left steering and Ride A pause/resume; other buttons are unassigned.
-Controller loss does not pause the ride; recovery requires a fresh press. Protocol
-support targets BIKE SHIFT and Ride firmware 1.2.0. Bridged or separate-side Ride connections, music controls,
-and virtual shifting are excluded. Simulators implement the same device contracts
-but do not establish physical compatibility or recovery.
+Wahoo left steering and Ride A pause or resume the workout in the visible
+Player or mini HUD. Other buttons are unassigned. Controller loss leaves the
+ride running. A held button must be released before another press can act.
+Protocol support targets BIKE SHIFT and Ride firmware 1.2.0. Bridged or
+separate-side Ride connections, music controls, and virtual shifting are
+excluded. Simulators implement the same device contracts but do not establish
+physical compatibility or recovery.
 
 ## Workout execution
 
