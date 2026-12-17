@@ -121,9 +121,10 @@ adapter disconnect events for BLE link loss.
 The Controller selects borrowed trainer controls or an owned standalone connection.
 Wahoo input uses the FTMS notification pump; the Controller never owns or retries
 that peripheral. Ride owns its direct BLE lifecycle. Source metadata travels in
-the owner state stream; transient input carries its generation. Discontinuities
-cancel holds rather than synthesizing releases. Button mappings stay in the Player,
-whose actions are shared by pointer, keyboard, and controller.
+the owner state stream. Transient input carries its generation. A held button
+stays blocked across a disconnect until the current generation reports a
+release. The Player and mini HUD share button mappings and dispatch a press
+only in the visible window.
 
 The pure engine consumes runtime-supplied events and returns actions. The runtime
 owns ticks, trainer effects, keep-alive, measurement aggregation, journal writes,

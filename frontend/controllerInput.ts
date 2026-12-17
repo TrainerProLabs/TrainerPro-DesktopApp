@@ -1,35 +1,22 @@
-import type { ControllerButton, ControllerInputEvent } from "./ipc";
 import { controllerBinding } from "./controllerBindings";
+import type { ControllerButton, ControllerInputEvent } from "./ipc";
 
-interface ControllerActions {
-  pauseResume: () => void;
-  visible: () => boolean;
-}
-
-/** Owns button continuity: one action per press, and a press interrupted by a
-    cancel or a new generation must be released before it can act again. */
-export function createControllerInputHandler(actions: ControllerActions) {
-  let generation = -1;
+/** Only a fresh press can toggle the ride. A held button stays blocked
+    across cancellation or reconnect until the current source reports it up. */
+export function createControllerInputHandler(pauseResume: () => void) {
+  let generation: number | undefined;
   const held = new Set<ControllerButton>();
-  const blocked = new Set<ControllerButton>();
-  return (input: ControllerInputEvent) => {
-    if (input.generation < generation) return;
-    if (input.generation !== generation || input.event.kind === "cancel") {
-      for (const button of held) blocked.add(button);
-      held.clear();
-      generation = input.generation;
-    }
+  return (input: ControllerInputEvent, visible: boolean) => {
+    if (generation !== undefined && input.generation < generation) return;
+    generation = input.generation;
     if (input.event.kind === "cancel") return;
-    const binding = controllerBinding(input.profile);
-    if (!binding) return;
     const { button, pressed } = input.event;
+    if (button !== controllerBinding(input.profile)?.pauseResume) return;
     if (!pressed) {
-      blocked.delete(button);
       held.delete(button);
-      return;
+    } else if (!held.has(button)) {
+      held.add(button);
+      if (visible) pauseResume();
     }
-    if (blocked.has(button) || held.has(button)) return;
-    held.add(button);
-    if (button === binding.pauseResume && actions.visible()) actions.pauseResume();
   };
 }
