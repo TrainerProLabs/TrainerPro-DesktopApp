@@ -106,6 +106,14 @@ integration. Garmin may change its behavior independently of TrainerPro.
 Manual FIT export remains available. If Garmin requires account setup or upload
 consent, complete it on Garmin Connect; TrainerPro never grants it for you.
 
+### Shared client wellness reads
+
+The shared Rust client can request daily summaries, sleep, HRV, respiration
+and Training Readiness for Garmin calendar dates. Day and range reads preserve
+the provider JSON, including gaps and multiple assessments on a date. Callers
+split sleep history into windows of up to 28 days and own consent and
+interpretation. The desktop app does not request or save these readings.
+
 ### Scheduled cycling workouts
 
 Garmin also supplies scheduled workouts to Next Up. Sync runs after connection,

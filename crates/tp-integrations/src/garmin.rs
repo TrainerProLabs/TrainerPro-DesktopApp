@@ -1,8 +1,11 @@
-//! Garmin's unofficial mobile SSO and Connect activity read/upload protocols.
+//! Garmin's unofficial mobile SSO and Connect activity, wellness and workout protocols.
 //! Callers own credential persistence and account/transfer coordination.
 //! Uploads return only confirmed remote activity IDs and never resend the file.
 
+mod wellness;
 pub mod workouts;
+
+pub use wellness::WellnessResource;
 
 use std::{
     net::IpAddr,
@@ -924,16 +927,16 @@ fn upload_id(body: &Value) -> Result<String, GarminError> {
         .ok_or(GarminError::UploadUncertain)
 }
 
-fn validate_calendar_date(date: &str) -> Result<(), GarminError> {
+fn validate_calendar_date(date: &str) -> Result<chrono::NaiveDate, GarminError> {
     const FORMAT: &str = "%Y-%m-%d";
     const LENGTH: usize = 10;
-    if date.len() != LENGTH
-        || !chrono::NaiveDate::parse_from_str(date, FORMAT)
-            .is_ok_and(|parsed| parsed.format(FORMAT).to_string() == date)
-    {
+    if date.len() != LENGTH {
         return Err(GarminError::InvalidRequest);
     }
-    Ok(())
+    chrono::NaiveDate::parse_from_str(date, FORMAT)
+        .ok()
+        .filter(|parsed| parsed.format(FORMAT).to_string() == date)
+        .ok_or(GarminError::InvalidRequest)
 }
 
 pub fn validate_fit(fit: &[u8]) -> Result<(), GarminError> {
