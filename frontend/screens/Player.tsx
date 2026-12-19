@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AppError, PlayerWorkoutProfile, fmtDuration, ipc } from "../ipc";
+import { AppError, CadenceNag, PlayerWorkoutProfile, fmtDuration, ipc } from "../ipc";
 import { useStore } from "../state";
 import WorkoutGraph from "../components/WorkoutGraph";
 import { BoltIcon, CadenceIcon, HeartIcon, MiniIcon } from "../components/MetricIcons";
@@ -8,9 +8,14 @@ import {
   isMuted,
   playCountdown,
   playEnd,
+  playPacer,
+  primePacer,
   primeSounds,
   setMuted,
+  stopPacer,
 } from "../sounds";
+import { createCadencePacer, prefersReducedMotion } from "../cadenceNag";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { playerActions, useControllerPauseResume } from "./Player.actions";
 import { useIntervalClock } from "../intervalClock";
@@ -19,6 +24,11 @@ const STATS_KEY = "trainerpro.player.stats";
 /** Position moves of more than this between two states are a skip or a
     Go To, not the clock ticking. State arrives about once a second. */
 const POSITION_JUMP_S = 3;
+/** The rpm reading's nag shake; the HUD shakes its whole window instead. */
+const NAG_SHAKE_KEYFRAMES = [0, -14, 14, -11, 11, -7, 7, 0].map((offsetPx) => ({
+  transform: `translateX(${offsetPx}px)`,
+}));
+const NAG_SHAKE_DURATION_MS = 480;
 
 function settlePlayerAction(action: Promise<void>): void {
   void action.catch(() => undefined);
@@ -173,6 +183,35 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
     }, Math.max(0, lead_ms));
   }, [player]);
 
+  // Cadence nags. This window stays mounted behind the mini HUD, so it plays
+  // the pacer for both.
+  const cadenceReading = useRef<HTMLSpanElement | null>(null);
+  const [cadencePacer] = useState(() => createCadencePacer({ play: playPacer, stop: stopPacer }));
+  const naggerEnabled = settings?.cadence_nag.enabled ?? false;
+  useEffect(() => {
+    cadencePacer.observe(player, naggerEnabled);
+  }, [cadencePacer, player, naggerEnabled]);
+  useEffect(() => {
+    let disposed = false;
+    const subscription = listen<CadenceNag>("cadence_nag", ({ payload }) => {
+      if (disposed) return;
+      cadencePacer.nag(payload);
+      // A hidden window would save the animation up and play it on return.
+      const visible = document.visibilityState === "visible";
+      if (visible && payload.shake_enabled && !prefersReducedMotion()) {
+        cadenceReading.current?.animate(NAG_SHAKE_KEYFRAMES, {
+          duration: NAG_SHAKE_DURATION_MS,
+          easing: "ease-in-out",
+        });
+      }
+    });
+    return () => {
+      disposed = true;
+      stopPacer();
+      void subscription.then((unlisten) => unlisten());
+    };
+  }, [cadencePacer]);
+
   if (!player) {
     return (
       <div className="screen">
@@ -257,6 +296,17 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
     settlePlayerAction(playerActions.setErg(!player!.erg_enabled));
   }
 
+  /** Call inside a click: webviews unlock audio only there (see sounds.ts). */
+  function primeRideSounds() {
+    primeSounds();
+    if (naggerEnabled) primePacer();
+  }
+
+  function toggleNagger() {
+    if (!naggerEnabled) primePacer();
+    settlePlayerAction(playerActions.setCadenceNagEnabled(!naggerEnabled));
+  }
+
   function goToSegment(index: number) {
     settlePlayerAction(playerActions.goToSegment(index));
   }
@@ -298,7 +348,9 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
           </span>
         </div>
         <div className="metric">
-          <span className="metric-value">{measurement?.cadence_rpm ?? "–"}</span>
+          <span className="metric-value" ref={cadenceReading}>
+            {measurement?.cadence_rpm ?? "–"}
+          </span>
           <span className="metric-sub">
             {targetCadence !== null ? `target ${targetCadence} rpm` : ""}
           </span>
@@ -390,7 +442,7 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
           <button
             className="go big"
             onClick={() => {
-              primeSounds(); // inside the click gesture — see sounds.ts
+              primeRideSounds();
               settlePlayerAction(playerActions.startRide());
             }}
           >
@@ -406,7 +458,7 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
           <button
             className="go big"
             onClick={() => {
-              primeSounds();
+              primeRideSounds();
               settlePlayerAction(playerActions.resumeRide());
             }}
           >
@@ -435,16 +487,26 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
             setMuted(!muted);
             setMutedState(!muted);
           }}
-          title="Interval countdown and end-of-workout sounds"
+          title="Interval countdown, end-of-workout and cadence pacer sounds"
         >
           {muted ? "🔇" : "🔊"}
+        </button>
+        <button
+          className={`nag-toggle ${naggerEnabled ? "on" : "off"}`}
+          onClick={toggleNagger}
+          disabled={settings === null}
+          aria-pressed={naggerEnabled}
+          title="Nag when cadence drifts off its target; set the limits in Settings, Cadence"
+        >
+          <span className="toggle-dot" aria-hidden="true" />
+          Nag{naggerEnabled ? "" : " off"}
         </button>
         <button
           className={`erg-toggle ${player.erg_enabled ? "on" : "off"}`}
           onClick={toggleErg}
           title="ERG mode holds the target watts; off leaves the trainer in free resistance"
         >
-          <span className="erg-dot" aria-hidden="true" />
+          <span className="toggle-dot" aria-hidden="true" />
           ERG{player.erg_enabled ? "" : " off"}
         </button>
         <button

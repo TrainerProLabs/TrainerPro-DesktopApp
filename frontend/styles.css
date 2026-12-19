@@ -838,6 +838,16 @@ button.big {
   gap: 10px;
   padding: 8px 0;
 }
+/* Beside the open lap table, every control must fit the narrowest window. */
+@media (max-width: 1140px) {
+  .player-controls {
+    gap: 6px;
+  }
+  .player-controls button {
+    padding-left: 7px;
+    padding-right: 7px;
+  }
+}
 .player-title {
   margin: 0;
   text-align: center;
@@ -904,17 +914,35 @@ button.big {
   gap: 6px;
   font-size: 14px;
 }
+/* A checkbox sits beside its text, not above it like a field. */
+.form label.row {
+  flex-direction: row;
+}
+.form input[type="number"] {
+  color-scheme: dark; /* keeps the stepper arrows visible */
+}
 .form input[type="text"],
 .form input[type="url"],
 .form input[type="email"],
 .form input[type="password"],
-.form input:not([type]) {
+.form input[type="number"],
+.form input:not([type]),
+.form select {
   background: var(--bg2);
   border: 1px solid var(--border);
   color: var(--fg);
   border-radius: 8px;
   padding: 8px 10px;
   font-size: 15px;
+}
+/* Two related fields side by side; their labels are short enough to share. */
+.form-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.form-pair input {
+  width: 100%;
 }
 .setting-option {
   display: flex;
@@ -1598,21 +1626,25 @@ button.go:hover {
    now rides on a dot — filled when engaged, hollow and dimmed when not — and
    the loud announcement of "ERG off" stays where the eyes already are, in the
    target line under the power reading. */
-.erg-toggle {
+.erg-toggle,
+.nag-toggle {
   display: inline-flex;
   align-items: center;
   gap: 7px;
 }
-.erg-dot {
+.toggle-dot {
+  flex: none;
   width: 9px;
   height: 9px;
   border-radius: 50%;
   border: 1.5px solid currentColor;
 }
-.erg-toggle.on .erg-dot {
+.erg-toggle.on .toggle-dot,
+.nag-toggle.on .toggle-dot {
   background: currentColor;
 }
-.erg-toggle.off {
+.erg-toggle.off,
+.nag-toggle.off {
   color: var(--muted);
 }
 .sound-toggle.off {

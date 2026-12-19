@@ -141,6 +141,15 @@ impl Engine {
             .map(|(i, _)| i)
     }
 
+    /// Time left in the current segment; zero once finished.
+    pub fn segment_remaining_ms(&self) -> u64 {
+        if self.phase == Phase::Finished || self.seg_idx >= self.workout.segments.len() {
+            return 0;
+        }
+        self.seg_dur_ms(self.seg_idx)
+            .saturating_sub(self.seg_elapsed_ms)
+    }
+
     pub fn step(&mut self, event: EngineEvent) -> Vec<EngineAction> {
         let mut actions = Vec::new();
         match event {
@@ -442,6 +451,22 @@ mod tests {
             duration_s,
             cadence_rpm: None,
         }
+    }
+
+    #[test]
+    fn segment_remaining_follows_ticks_skips_and_the_end() {
+        let mut e = Engine::new(wk(vec![steady(10, 100), steady(20, 150)]), 250, 1.0);
+        e.step(EngineEvent::Start);
+        assert_eq!(e.segment_remaining_ms(), 10_000);
+        e.step(EngineEvent::Tick { dt_ms: 2_500 });
+        assert_eq!(e.segment_remaining_ms(), 7_500);
+        // A tick across the boundary counts its overshoot in the new segment.
+        e.step(EngineEvent::Tick { dt_ms: 8_000 });
+        assert_eq!(e.segment_remaining_ms(), 19_500);
+        e.step(EngineEvent::GoToSegment(0));
+        assert_eq!(e.segment_remaining_ms(), 10_000);
+        e.step(EngineEvent::End);
+        assert_eq!(e.segment_remaining_ms(), 0);
     }
 
     fn text(offset_s: u32, msg: &str) -> TextEvent {

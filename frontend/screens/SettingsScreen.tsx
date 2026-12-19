@@ -4,12 +4,13 @@ import { ipc } from "../ipc";
 import { useStore } from "../state";
 import LibrariesPanel from "./Libraries";
 import ConnectionsPanel from "./Connections";
+import CadenceNagSettingsPanel from "../components/CadenceNagSettings";
 import thirdPartyNotices from "../../NOTICE.txt?raw";
 
 // Settings is now a tabbed screen. "Libraries" (workout sources) used to be its
 // own top-level screen — it's mostly configuration, so it lives here now as a
 // tab alongside Basic info and Export.
-type Tab = "basic" | "export" | "libraries" | "connections" | "about";
+type Tab = "basic" | "cadence" | "export" | "libraries" | "connections" | "about";
 
 export default function SettingsScreen() {
   const { settings, refreshSettings, pushToast, settingsTab } = useStore();
@@ -59,6 +60,7 @@ export default function SettingsScreen() {
 
   const TABS: [Tab, string][] = [
     ["basic", "Basic info"],
+    ["cadence", "Cadence"],
     ["export", "Export"],
     ["libraries", "Libraries"],
     ["connections", "Connections"],
@@ -114,6 +116,8 @@ export default function SettingsScreen() {
           </p>
         </>
       )}
+
+      {tab === "cadence" && <CadenceNagSettingsPanel />}
 
       {tab === "export" && (
         <>

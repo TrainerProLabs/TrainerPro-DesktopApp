@@ -12,6 +12,7 @@ use tauri::{AppHandle, Emitter, Manager, Runtime as TauriRuntime};
 use tokio::sync::{mpsc, oneshot, watch};
 use tracing::{error, warn};
 
+use tp_core::cadence_nag::{CadenceNagDirection, CadenceNagTick, CadenceNagger};
 use tp_core::consts::{ENGINE_TICK_MS, ERG_KEEPALIVE_S, SAMPLE_HZ, SMOOTH_WINDOW_S};
 use tp_core::engine::{Engine, EngineAction, EngineEvent, Phase, SegmentEndReason};
 use tp_core::journal::{
@@ -23,7 +24,7 @@ use tp_core::model::ExecutableWorkout;
 use tp_core::workout_spec::WorkoutSpec;
 
 use crate::app_error::AppError;
-use crate::app_state::{now_unix_ms, AppState};
+use crate::app_state::{now_unix_ms, AppState, CadenceNagSettings};
 use crate::database::activities as activity_db;
 use crate::heart_rate_monitor::HeartRateMonitor;
 use crate::trainer::Trainer;
@@ -48,6 +49,8 @@ pub enum PlayerCommand {
     /// Toggle ERG mode. Off = trainer switches to simulation grade 0 (free
     /// resistance); workout targets keep advancing but aren't sent.
     SetErg(bool),
+    /// Replace the nagger settings of a ride in progress.
+    SetCadenceNag(CadenceNagSettings),
     End(oneshot::Sender<Result<ActivitySummary, AppError>>),
 }
 
@@ -117,6 +120,17 @@ pub struct WorkoutSegmentResult {
     pub average_cadence_rpm: Option<u16>,
     pub average_heart_rate_bpm: Option<u16>,
     pub skipped: bool,
+}
+
+/// One nag, for whichever window is showing the ride. It carries the rider's
+/// choices because the HUD window does not load settings.
+#[derive(Debug, Clone, Serialize)]
+pub struct CadenceNag {
+    pub direction: CadenceNagDirection,
+    pub target_cadence_rpm: u16,
+    pub shake_enabled: bool,
+    /// `None` when the pacer is off.
+    pub pacer_volume_pct: Option<u16>,
 }
 
 /// One point of the ridden trace the Player graph draws: the workout position
@@ -351,6 +365,8 @@ pub async fn spawn<Rt: TauriRuntime>(
         workout_segment_attempts: vec![0; workout.segments.len()],
         ride_trace: Vec::new(),
         ftp_w: settings.profile.ftp,
+        cadence_nag: settings.cadence_nag,
+        cadence_nagger: CadenceNagger::default(),
     };
     tokio::spawn(rt.run(command_rx));
     Ok(PlayerHandle {
@@ -406,6 +422,8 @@ struct Runtime<Rt: TauriRuntime> {
     ride_trace: Vec<RideTracePoint>,
     /// Rider FTP at load time — TSS and IF are relative to it.
     ftp_w: u16,
+    cadence_nag: CadenceNagSettings,
+    cadence_nagger: CadenceNagger,
 }
 
 impl<Rt: TauriRuntime> Runtime<Rt> {
@@ -476,6 +494,9 @@ impl<Rt: TauriRuntime> Runtime<Rt> {
                                 self.trainer_error(&e.to_string()).await;
                             }
                         }
+                        PlayerCommand::SetCadenceNag(settings) => {
+                            self.cadence_nag = settings;
+                        }
                         PlayerCommand::End(reply) => {
                             let actions = self.engine.step(EngineEvent::End);
                             self.execute_engine_actions(&actions).await;
@@ -489,8 +510,16 @@ impl<Rt: TauriRuntime> Runtime<Rt> {
                     if self.engine.phase() == Phase::Riding {
                         let actions = self.engine.step(EngineEvent::Tick { dt_ms: ENGINE_TICK_MS });
                         self.workout_segment_accumulator.note_tick(ENGINE_TICK_MS);
+                        let interval_ended = actions
+                            .iter()
+                            .any(|action| matches!(action, EngineAction::FinalizeSegment { .. }));
                         let finished = self.apply_engine_actions(actions).await;
                         if finished { break; }
+                        // The tick that ends an interval was ridden in it, so
+                        // it is no part of settling into the next one.
+                        if !interval_ended {
+                            self.nag_cadence(ENGINE_TICK_MS);
+                        }
                     }
                 }
                 _ = sample_tick.tick() => {
@@ -695,7 +724,11 @@ impl<Rt: TauriRuntime> Runtime<Rt> {
                     self.write_event(SessionEventKind::FreerideEnter, None);
                     self.trainer.set_flat_road_simulation().await
                 }
-                EngineAction::StartTrainer => self.trainer.start_or_resume_training().await,
+                EngineAction::StartTrainer => {
+                    // Start and every resume, whatever paused the ride.
+                    self.cadence_nagger.restart();
+                    self.trainer.start_or_resume_training().await
+                }
                 EngineAction::StopTrainer => self.trainer.pause_training().await,
                 EngineAction::ResetTrainer => self.trainer.reset_trainer().await,
                 EngineAction::FinalizeSegment {
@@ -705,6 +738,7 @@ impl<Rt: TauriRuntime> Runtime<Rt> {
                     let planned_duration_s =
                         self.engine.workout().segments[*segment_index].duration_s();
                     self.workout_segment_attempts[*segment_index] += 1;
+                    self.cadence_nagger.restart();
                     let result = self.workout_segment_accumulator.take_result(
                         &self.workout_session_id,
                         *segment_index,
@@ -819,6 +853,39 @@ impl<Rt: TauriRuntime> Runtime<Rt> {
         };
         let _ = self.app.emit("ride_sample", &point);
         self.ride_trace.push(point);
+    }
+
+    /// Nag the rider when this tick of riding makes one due. Uses the latest
+    /// unsmoothed cadence: the first-nag delay already absorbs noise.
+    fn nag_cadence(&mut self, elapsed_ms: u64) {
+        // Applying this tick's actions may have paused the ride.
+        if self.engine.phase() != Phase::Riding {
+            return;
+        }
+        let target_cadence_rpm = self.current_target_cadence_rpm();
+        let nag = self.cadence_nagger.step(
+            self.cadence_nag.rule().as_ref(),
+            CadenceNagTick {
+                elapsed_ms,
+                cadence_rpm: self.latest_cadence_rpm,
+                target_cadence_rpm,
+                interval_remaining_ms: self.engine.segment_remaining_ms(),
+            },
+        );
+        if let (Some(direction), Some(target_cadence_rpm)) = (nag, target_cadence_rpm) {
+            let _ = self.app.emit(
+                "cadence_nag",
+                CadenceNag {
+                    direction,
+                    target_cadence_rpm,
+                    shake_enabled: self.cadence_nag.shake_enabled,
+                    pacer_volume_pct: self
+                        .cadence_nag
+                        .pacer_enabled
+                        .then_some(self.cadence_nag.pacer_volume_pct),
+                },
+            );
+        }
     }
 
     fn current_target_cadence_rpm(&self) -> Option<u16> {

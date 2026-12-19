@@ -17,6 +17,12 @@ pub const SHORT_RIDE: &str = concat!(
     "/../testdata/workouts/short-ride.zwo"
 );
 pub const SHORT_RIDE_DURATION_S: u64 = 6;
+/// Three 45-second steps at 100, 75 and 88 rpm, for a simulated trainer that
+/// pedals at about 88 rpm.
+pub const CADENCE_NAG_RIDE: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../testdata/workouts/cadence-nag.zwo"
+);
 /// A short ride finishes in its duration plus scheduling slack.
 const RIDE_TIMEOUT: Duration = Duration::from_secs(SHORT_RIDE_DURATION_S * 4);
 const PLAYER_POLL: Duration = Duration::from_millis(50);

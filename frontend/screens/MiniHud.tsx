@@ -7,12 +7,13 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listen } from "@tauri-apps/api/event";
-import { ipc, type AppError, type WorkoutSegmentRow } from "../ipc";
+import { ipc, type AppError, type CadenceNag, type WorkoutSegmentRow } from "../ipc";
 import { useStore } from "../state";
 import { ExpandIcon } from "../components/MetricIcons";
 import { HUD_DONE_HOLD_S, hudGridColumns, hudView, type HudCell } from "../miniHud";
 import { useIntervalClock } from "../intervalClock";
 import { playerActions, useControllerPauseResume } from "./Player.actions";
+import { prefersReducedMotion } from "../cadenceNag";
 
 /** How long an action error stays in the bar slot. */
 const ERROR_DISPLAY_MS = 6_000;
@@ -119,6 +120,20 @@ export default function MiniHud() {
     return () => {
       disposed = true;
       if (timer !== null) window.clearTimeout(timer);
+      void subscription.then((unlisten) => unlisten());
+    };
+  }, []);
+
+  // A cadence nag shakes this window. The main window, hidden behind it,
+  // plays the pacer. Only the webview knows the reduced-motion preference.
+  useEffect(() => {
+    let disposed = false;
+    const subscription = listen<CadenceNag>("cadence_nag", ({ payload }) => {
+      if (disposed || !payload.shake_enabled || prefersReducedMotion()) return;
+      void ipc.shakeMiniHud().catch(() => undefined);
+    });
+    return () => {
+      disposed = true;
       void subscription.then((unlisten) => unlisten());
     };
   }, []);

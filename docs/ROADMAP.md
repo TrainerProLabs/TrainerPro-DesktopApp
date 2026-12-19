@@ -19,6 +19,10 @@ Manual checks below remain open until supported by live evidence.
 - Run the [repeat progress](../backend/tests/e2e/scenarios/repeat-progress.md)
   scenario in packaged TrainerPro QA; the HUD's rep count and the lap table's
   folded reps are unverified in the running app, and Windows is untested.
+- Run the [cadence nag](../backend/tests/e2e/scenarios/cadence-nag.md) scenario in
+  packaged TrainerPro QA, then ride it on a real trainer. The pacer behind a
+  hidden main window and the HUD shake are unverified in the running app, the
+  default limits are untried against real cadence noise, and Windows is untested.
 - Validate estimated indoor speed/distance with a disposable Garmin upload,
   including speed graphs, lap totals, and pause timing.
 - Complete Windows BLE and packaged-app validation, including Garmin browser sign-in.

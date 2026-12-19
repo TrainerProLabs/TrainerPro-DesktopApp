@@ -135,6 +135,40 @@ recording and the Player's lap table share one transition source; the same
 per-segment accumulator supplies the current interval's running averages in
 `PlayerState`.
 
+Cadence nagging is decided once, by a pure rule in `tp-core` that the runtime
+steps on each riding tick; the engine never sees measurements. The resulting
+`cadence_nag` event reaches both windows. The main window plays the pacer even
+while the HUD hides it, scheduling every tick ahead on the audio clock because
+timers in a hidden window may be throttled. The HUD asks the backend, which owns
+its window geometry, to shake it. Saving settings also updates the nagger of a
+ride in progress; a ride otherwise keeps the settings it loaded with.
+
+One tick of the rule; [SPEC.md](SPEC.md#cadence-nagger) owns the values:
+
+```mermaid
+flowchart TD
+    TICK([Engine tick while riding]) --> USABLE{"Nagger on, target set,<br/>cadence 30 rpm or more?"}
+    USABLE -->|no| CLEAR["Clear direction and count"]
+    USABLE -->|yes| SETTLE{"First 5 s of the interval<br/>or after a resume?"}
+    SETTLE -->|yes| CLEAR
+    SETTLE -->|no| ENDING{"Last 7 s of the interval?"}
+    ENDING -->|yes| QUIET([No nag])
+    ENDING -->|no| SIDE{"At or beyond a limit,<br/>in a new direction?"}
+    SIDE -->|yes| START["Clear count, set direction:<br/>too slow or too fast"]
+    SIDE -->|no| RECOVERED{"Back within 5 % of target,<br/>or past it?"}
+    RECOVERED -->|yes| CLEAR
+    RECOVERED -->|no| COUNTS{"At or beyond the limit now,<br/>or already nagged?"}
+    COUNTS -->|no| QUIET
+    COUNTS -->|yes| ADD["Add this tick to time off target"]
+    START --> ADD
+    ADD --> MAX{"Maximum nags reached?"}
+    MAX -->|yes| QUIET
+    MAX -->|no| DUE{"First-nag delay or<br/>repeat interval reached?"}
+    DUE -->|no| QUIET
+    DUE -->|yes| NAG([Nag: too slow or too fast])
+    CLEAR --> QUIET
+```
+
 ## Recording and Activity finalization
 
 Loading the Player creates a session ID and snapshots the workout. Samples and
