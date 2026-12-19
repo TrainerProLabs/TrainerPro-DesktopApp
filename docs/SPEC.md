@@ -199,7 +199,9 @@ averages, maxima, Normalized Power, work, and a link to the workout step it rode
 a lap cut short by ending the ride has no link. The workout and its steps are
 embedded with the step title, duration, power range (% FTP or watts), cadence
 target, and intensity (warm-up, active, rest, cool-down, other). The rider's
-weight and FTP are included so consumers can scale zones and W/kg.
+weight and FTP are included so consumers can scale zones and W/kg. The trainer
+and heart-rate strap known when the workout loads are listed by name and sensor
+type, so consumers can tell which strap recorded the heart rate.
 
 FIT records have whole-second timestamps. If journal sampling jitter puts multiple
 observations in one FIT second, export keeps the latest actual observation,

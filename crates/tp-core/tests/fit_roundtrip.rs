@@ -1,6 +1,8 @@
 //! Exercise the shared reader against exported instructions and partial laps.
 
-use tp_core::fit::{decode_activity, encode_activity, FitActivity, FitInstructionTarget};
+use tp_core::fit::{
+    decode_activity, encode_activity, FitActivity, FitInstructionTarget, FitSensor, FitSensorSource,
+};
 use tp_core::journal::{
     compute_activity_segments, JournalHeader, Sample, SessionEvent, SessionEventKind,
     SessionRecording,
@@ -352,4 +354,64 @@ fn exported_session_and_lap_totals_decode_as_reported_summary_fields() {
         );
         assert_eq!(decoded_lap.summary.max_heart_rate_bpm, None);
     }
+}
+
+/// Sensors a reader sees after a short ride with the given devices connected.
+fn exported_sensors(trainer: Option<&str>, hrm: Option<&str>) -> Vec<FitSensor> {
+    let mut header = header("Connected devices");
+    header.trainer = trainer.map(Into::into);
+    header.hrm = hrm.map(Into::into);
+    let data = SessionRecording {
+        header,
+        samples: vec![sample(0, Some(150)), sample(MS_PER_SECOND, Some(150))],
+        events: vec![
+            SessionEvent {
+                t_ms: 0,
+                kind: SessionEventKind::Start,
+                segment_index: None,
+            },
+            SessionEvent {
+                t_ms: 2 * MS_PER_SECOND,
+                kind: SessionEventKind::End,
+                segment_index: None,
+            },
+        ],
+    };
+    let laps = compute_activity_segments(&data);
+    let totals = session_totals(&data, FTP_W);
+    let bytes = encode_activity(&FitActivity {
+        header: &data.header,
+        samples: &data.samples,
+        events: &data.events,
+        laps: &laps,
+        totals: &totals,
+        motion: None,
+        workout: None,
+    })
+    .unwrap();
+    decode_activity(&bytes).unwrap().sensors
+}
+
+#[test]
+fn exported_strap_decodes_as_the_only_heart_rate_sensor() {
+    const STRAP: &str = "TICKR 5678";
+    // The strap keeps its identity whether or not a trainer is listed before it.
+    for trainer in [Some("KICKR CORE 1234"), None] {
+        let sensors = exported_sensors(trainer, Some(STRAP));
+        let heart_rate: Vec<_> = sensors.iter().filter(|s| s.heart_rate).collect();
+        assert_eq!(heart_rate.len(), 1, "trainer: {trainer:?}");
+        assert_eq!(heart_rate[0].source, FitSensorSource::BluetoothLowEnergy);
+        assert_eq!(heart_rate[0].product_name.as_deref(), Some(STRAP));
+    }
+}
+
+#[test]
+fn ride_without_a_strap_exports_no_heart_rate_sensor() {
+    let sensors = exported_sensors(Some("KICKR CORE 1234"), None);
+    let sources: Vec<_> = sensors.iter().map(|s| s.source).collect();
+    assert_eq!(
+        sources,
+        [FitSensorSource::Local, FitSensorSource::BluetoothLowEnergy]
+    );
+    assert!(sensors.iter().all(|s| !s.heart_rate));
 }

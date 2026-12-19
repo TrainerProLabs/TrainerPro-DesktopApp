@@ -113,12 +113,24 @@ pub const PWR_CALC_TYPE_PERCENT_FTP: u8 = 1;
 // ---------------------------------------------------------------------------
 
 pub const DEVICE_INFO_DEVICE_INDEX: u8 = 0; // uint8
+pub const DEVICE_INFO_DEVICE_TYPE: u8 = 1; // uint8, meaning depends on source_type
 pub const DEVICE_INFO_MANUFACTURER: u8 = 2; // uint16
 pub const DEVICE_INFO_SOFTWARE_VERSION: u8 = 5; // uint16, scale 100
+pub const DEVICE_INFO_SOURCE_TYPE: u8 = 25; // enum
 pub const DEVICE_INFO_PRODUCT_NAME: u8 = 27; // string
 
 /// device_index: 0 = creator.
 pub const DEVICE_INDEX_CREATOR: u8 = 0;
+
+/// source_type: how the device reached the recorder.
+pub const SOURCE_TYPE_BLUETOOTH_LOW_ENERGY: u8 = 3;
+/// source_type: the recorder itself.
+pub const SOURCE_TYPE_LOCAL: u8 = 5;
+
+/// device_type under a Bluetooth Low Energy source.
+pub const BLE_DEVICE_TYPE_HEART_RATE: u8 = 1;
+/// device_type under a Bluetooth Low Energy source: an FTMS indoor bike.
+pub const BLE_DEVICE_TYPE_BIKE_TRAINER: u8 = 7;
 
 /// Fixed byte size (incl. NUL terminator) of the product_name string field —
 /// one definition covers every device_info data record.

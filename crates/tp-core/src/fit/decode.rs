@@ -47,18 +47,16 @@ const ZONES_TARGET_FTP: u8 = 3;
 const WEIGHT_SCALE: f64 = 10.0;
 const LAP_WORKOUT_STEP_INDEX: u8 = 71;
 // device_info fields read for the sensor list; the serial number is never read.
-const DEVICE_INFO_DEVICE_TYPE: u8 = 1;
 const DEVICE_INFO_PRODUCT: u8 = 4;
-const DEVICE_INFO_SOURCE_TYPE: u8 = 25;
 const SOURCE_ANT: f64 = 0.0;
 const SOURCE_ANTPLUS: f64 = 1.0;
 const SOURCE_BLUETOOTH: f64 = 2.0;
-const SOURCE_BLUETOOTH_LOW_ENERGY: f64 = 3.0;
+const SOURCE_BLUETOOTH_LOW_ENERGY: f64 = SOURCE_TYPE_BLUETOOTH_LOW_ENERGY as f64;
 const SOURCE_WIFI: f64 = 4.0;
-const SOURCE_LOCAL: f64 = 5.0;
+const SOURCE_LOCAL: f64 = SOURCE_TYPE_LOCAL as f64;
 // device_type is dynamic: its meaning depends on source_type.
 const ANTPLUS_HEART_RATE: f64 = 120.0;
-const BLE_HEART_RATE: f64 = 1.0;
+const BLE_HEART_RATE: f64 = BLE_DEVICE_TYPE_HEART_RATE as f64;
 const LOCAL_WRIST_HEART_RATE: f64 = 10.0;
 /// Manufacturers whose product field is a Garmin product number.
 const GARMIN_PRODUCT_MANUFACTURERS: [u16; 4] = [1, 13, 15, 89];
