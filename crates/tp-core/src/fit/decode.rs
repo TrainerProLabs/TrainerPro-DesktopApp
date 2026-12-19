@@ -11,7 +11,7 @@ use fitparser::{
 };
 use serde::{Deserialize, Serialize};
 
-pub const FIT_DECODER_VERSION: &str = "tp-fit-activity/8;fitparser/0.11.0";
+pub const FIT_DECODER_VERSION: &str = "tp-fit-activity/9;fitparser/0.11.0";
 const MIN_HEADER_SIZE: usize = 12;
 const CRC_HEADER_SIZE: usize = 14;
 const CRC_SIZE: usize = 2;
@@ -19,8 +19,9 @@ const MAX_BYTES: usize = 32 * 1024 * 1024;
 const MAX_RECORDS: usize = 200_000;
 const MAX_MESSAGES: usize = 500_000;
 // Bounded producer compatibility, not a correction of the recorded duration.
+// Watches can write their last records and timer stop seconds after the declared end.
 // Retain late timestamps verbatim; consumers must clip calculations to the session.
-const MAX_TERMINAL_TIMESTAMP_EXCESS_SECONDS: f64 = 2.0;
+const MAX_TERMINAL_TIMESTAMP_EXCESS_SECONDS: f64 = 60.0;
 const RUNNING_STEPS_PER_CYCLE: f64 = 2.0;
 const TIMESTAMP: u8 = 253;
 const MILLISECONDS_PER_SECOND: f64 = 1000.0;
@@ -347,7 +348,7 @@ fn summary(message: &FitDataMessage, lap: bool) -> FitSummary {
 /// Unknown messages are skipped; packed components, developer measurements, GPS,
 /// serial numbers and separate HR streams are not part of this activity view.
 /// Record timestamps must increase strictly and remain within session elapsed
-/// duration plus at most two seconds of terminal excess. Equal timestamps are not
+/// duration plus at most 60 seconds of terminal excess. Equal timestamps are not
 /// merged or assigned invented subsecond offsets; terminal values never extend
 /// the declared duration. Failures expose fixed codes through [`FitDecodeError::code`].
 pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> {
