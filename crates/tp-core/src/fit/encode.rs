@@ -23,6 +23,14 @@ const fn f(num: u8, size: u8, base: u8) -> FieldDef {
     FieldDef { num, size, base }
 }
 
+/// The device_info values that differ between devices.
+struct DeviceInfo<'a> {
+    name: &'a str,
+    device_type: u8,
+    software_version: u16,
+    source_type: u8,
+}
+
 pub fn encode_activity(activity: &FitActivity) -> Result<Vec<u8>, FitError> {
     if let Some(motion) = activity.motion {
         if motion.records.len() != activity.samples.len()
@@ -58,8 +66,10 @@ pub fn encode_activity(activity: &FitActivity) -> Result<Vec<u8>, FitError> {
     // -- 2. device_info ×1–3 ------------------------------------------------
     let device_info_fields = [
         f(p::DEVICE_INFO_DEVICE_INDEX, 1, p::BASE_UINT8),
+        f(p::DEVICE_INFO_DEVICE_TYPE, 1, p::BASE_UINT8),
         f(p::DEVICE_INFO_MANUFACTURER, 2, p::BASE_UINT16),
         f(p::DEVICE_INFO_SOFTWARE_VERSION, 2, p::BASE_UINT16),
+        f(p::DEVICE_INFO_SOURCE_TYPE, 1, p::BASE_ENUM),
         f(
             p::DEVICE_INFO_PRODUCT_NAME,
             p::PRODUCT_NAME_SIZE,
@@ -72,19 +82,33 @@ pub fn encode_activity(activity: &FitActivity) -> Result<Vec<u8>, FitError> {
         p::MSG_DEVICE_INFO,
         &device_info_fields,
     );
-    let mut devices: Vec<(&str, u16)> = vec![("TrainerPro", software_version(&h.app_ver))];
-    if let Some(t) = h.trainer.as_deref() {
-        devices.push((t, p::INVALID_UINT16));
+    // Readers identify the heart-rate strap by source and device type, not name.
+    let ble_device = |name, device_type| DeviceInfo {
+        name,
+        device_type,
+        software_version: p::INVALID_UINT16,
+        source_type: p::SOURCE_TYPE_BLUETOOTH_LOW_ENERGY,
+    };
+    let mut devices = vec![DeviceInfo {
+        name: "TrainerPro",
+        device_type: p::INVALID_UINT8,
+        software_version: software_version(&h.app_ver),
+        source_type: p::SOURCE_TYPE_LOCAL,
+    }];
+    if let Some(trainer) = h.trainer.as_deref() {
+        devices.push(ble_device(trainer, p::BLE_DEVICE_TYPE_BIKE_TRAINER));
     }
     if let Some(hrm) = h.hrm.as_deref() {
-        devices.push((hrm, p::INVALID_UINT16));
+        devices.push(ble_device(hrm, p::BLE_DEVICE_TYPE_HEART_RATE));
     }
-    for (idx, (name, sw)) in devices.iter().enumerate() {
+    for (idx, device) in devices.iter().enumerate() {
         body.push(p::LOCAL_DEVICE_INFO);
         body.push(p::DEVICE_INDEX_CREATOR + idx as u8);
+        body.push(device.device_type);
         put_u16(&mut body, p::MANUFACTURER_DEVELOPMENT);
-        put_u16(&mut body, *sw);
-        put_string(&mut body, name, p::PRODUCT_NAME_SIZE as usize);
+        put_u16(&mut body, device.software_version);
+        body.push(device.source_type);
+        put_string(&mut body, device.name, p::PRODUCT_NAME_SIZE as usize);
     }
 
     // -- 2b. user_profile + zones_target: the rider the metrics are scaled to
@@ -1097,6 +1121,17 @@ mod tests {
             assert_eq!(d.uint(p::DEVICE_INFO_DEVICE_INDEX), i as u64);
             assert_eq!(d.uint(p::DEVICE_INFO_MANUFACTURER), 255);
         }
+        let kinds: Vec<_> = devs
+            .iter()
+            .map(|d| {
+                (
+                    d.uint(p::DEVICE_INFO_SOURCE_TYPE),
+                    d.uint(p::DEVICE_INFO_DEVICE_TYPE),
+                )
+            })
+            .collect();
+        // Local app without a device type, BLE bike trainer, BLE heart rate.
+        assert_eq!(kinds, [(5, 0xFF), (3, 7), (3, 1)]);
         // "1.2.3" → 1.20 → 120; peripheral versions unknown → invalid.
         assert_eq!(devs[0].uint(p::DEVICE_INFO_SOFTWARE_VERSION), 120);
         assert_eq!(devs[1].uint(p::DEVICE_INFO_SOFTWARE_VERSION), 0xFFFF);
