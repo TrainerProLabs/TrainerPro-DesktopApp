@@ -24,7 +24,7 @@ const MAX_MESSAGES: usize = 500_000;
 // Retain late timestamps verbatim; consumers must clip calculations to the session.
 const MAX_TERMINAL_TIMESTAMP_EXCESS_SECONDS: f64 = 60.0;
 const RUNNING_STEPS_PER_CYCLE: f64 = 2.0;
-const TIMESTAMP: u8 = 253;
+pub(super) const TIMESTAMP: u8 = 253;
 const MILLISECONDS_PER_SECOND: f64 = 1000.0;
 const SPORT_RUNNING: f64 = 1.0;
 // Sessions without cycling or running semantics: gym, class and catch-all profiles.
@@ -421,7 +421,7 @@ impl<'a> FitStream<'a> {
                 Err(InvalidEncoding)
             };
         }
-        let (rest, mut object) = self
+        let (rest, object) = self
             .processor
             .deserialize_next(remaining)
             .map_err(|_| InvalidEncoding)?;
@@ -430,33 +430,41 @@ impl<'a> FitStream<'a> {
         }
         let wire = &remaining[..remaining.len() - rest.len()];
         self.position += wire.len();
-        match &mut object {
+        match &object {
             FitObject::Crc(_) => self.crc_seen = true,
-            FitObject::DataMessage(message) => {
+            FitObject::DataMessage(_) => {
                 self.messages += 1;
                 if self.messages > MAX_MESSAGES {
                     return Err(LimitExceeded);
-                }
-                if let Some(time) = timestamp(message, TIMESTAMP) {
-                    self.base_timestamp = Some(time);
-                }
-                if let Some(offset) = message.time_offset() {
-                    let base = self.base_timestamp.ok_or(InvalidCompressedTimestamp)?;
-                    let offset = u32::from(offset);
-                    let time = (base & !COMPRESSED_TIMESTAMP_MASK) + offset;
-                    let time = if offset < base & COMPRESSED_TIMESTAMP_MASK {
-                        time.checked_add(COMPRESSED_TIMESTAMP_PERIOD)
-                            .ok_or(InvalidCompressedTimestamp)?
-                    } else {
-                        time
-                    };
-                    message.fields_mut().insert(TIMESTAMP, Value::UInt32(time));
-                    self.base_timestamp = Some(time);
                 }
             }
             _ => {}
         }
         Ok(Some((object, wire)))
+    }
+
+    pub(super) fn expand_timestamp(
+        &mut self,
+        message: &mut FitDataMessage,
+    ) -> Result<(), FitDecodeError> {
+        use FitDecodeError::InvalidCompressedTimestamp;
+        if let Some(time) = timestamp(message, TIMESTAMP) {
+            self.base_timestamp = Some(time);
+        }
+        if let Some(offset) = message.time_offset() {
+            let base = self.base_timestamp.ok_or(InvalidCompressedTimestamp)?;
+            let offset = u32::from(offset);
+            let time = (base & !COMPRESSED_TIMESTAMP_MASK) + offset;
+            let time = if offset < base & COMPRESSED_TIMESTAMP_MASK {
+                time.checked_add(COMPRESSED_TIMESTAMP_PERIOD)
+                    .ok_or(InvalidCompressedTimestamp)?
+            } else {
+                time
+            };
+            message.fields_mut().insert(TIMESTAMP, Value::UInt32(time));
+            self.base_timestamp = Some(time);
+        }
+        Ok(())
     }
 }
 
@@ -481,7 +489,8 @@ pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> 
     let mut events = Vec::new();
     let mut devices = Vec::new();
     while let Some((object, _)) = stream.next()? {
-        if let FitObject::DataMessage(message) = object {
+        if let FitObject::DataMessage(mut message) = object {
+            stream.expand_timestamp(&mut message)?;
             match message.global_message_number() {
                 MSG_FILE_ID => {
                     files += 1;

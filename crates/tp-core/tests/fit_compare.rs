@@ -196,3 +196,25 @@ fn damaged_or_ambiguous_input_never_establishes_equivalence() {
         Err(FitDecodeError::UnsupportedActivity)
     ));
 }
+
+#[test]
+fn compressed_timestamp_cannot_mask_a_different_explicit_timestamp() {
+    const RECORD_DATA_HEADER: usize = 15;
+    const COMPRESSED_SECOND_ONE: u8 = 0x81;
+    let original = file(&activity(), 21_158);
+    let mut ambiguous = activity();
+    ambiguous[4] = record(0, 3, 0);
+    ambiguous[4][RECORD_DATA_HEADER] = COMPRESSED_SECOND_ONE;
+    let export = file(&ambiguous, 21_217);
+    // The activity view historically expands this to second one.
+    assert_eq!(
+        tp_core::fit::decode_activity(&export).unwrap().records[0].elapsed_seconds,
+        1.0
+    );
+    for (a, b) in [(&original, &export), (&export, &original)] {
+        assert!(matches!(
+            equivalent_recording(a, b),
+            Err(FitDecodeError::InvalidCompressedTimestamp)
+        ));
+    }
+}

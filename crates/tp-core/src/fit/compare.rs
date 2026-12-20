@@ -1,5 +1,10 @@
 //! Directional comparison of an exported activity against a retained recording.
-use super::{decode::FitStream, decode_activity, profile::*, FitDecodeError};
+use super::{
+    decode::{FitStream, TIMESTAMP},
+    decode_activity,
+    profile::*,
+    FitDecodeError,
+};
 use fitparser::{
     de::{FitDataMessage, FitObject},
     profile::field_types::FitBaseType,
@@ -100,7 +105,14 @@ pub fn equivalent_recording(saved: &[u8], incoming: &[u8]) -> Result<bool, FitDe
 fn next_message(stream: &mut FitStream<'_>) -> Result<Option<FitDataMessage>, FitDecodeError> {
     while let Some((object, wire)) = stream.next()? {
         match object {
-            FitObject::DataMessage(message) => return Ok(Some(message)),
+            FitObject::DataMessage(mut message) => {
+                // Expansion would overwrite a populated timestamp and mask a conflict.
+                if message.time_offset().is_some() && message.fields().contains_key(&TIMESTAMP) {
+                    return Err(FitDecodeError::InvalidCompressedTimestamp);
+                }
+                stream.expand_timestamp(&mut message)?;
+                return Ok(Some(message));
+            }
             FitObject::DefinitionMessage(definition) => {
                 // The raw field map drops duplicate field numbers. fitparser
                 // 0.11 keeps definition numbers private, so inspect only the
