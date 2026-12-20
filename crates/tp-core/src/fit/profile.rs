@@ -295,8 +295,8 @@ pub const SESSION_NUM_LAPS: u8 = 26; // uint16
 pub const SESSION_NORMALIZED_POWER: u8 = 34; // uint16, W
 pub const SESSION_TRAINING_STRESS_SCORE: u8 = 35; // uint16, scale 10
 pub const SESSION_INTENSITY_FACTOR: u8 = 36; // uint16, scale 1000
+pub const SESSION_THRESHOLD_POWER: u8 = 45; // uint16, W
 pub const SESSION_TOTAL_WORK: u8 = 48; // uint32, J
-pub const SESSION_THRESHOLD_POWER: u8 = 101; // uint16, W
 
 /// sport enum: 2 = cycling.
 pub const SPORT_CYCLING: u8 = 2;

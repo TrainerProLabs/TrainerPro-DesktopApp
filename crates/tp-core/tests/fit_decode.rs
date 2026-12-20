@@ -125,12 +125,49 @@ fn timing_fixture(duration_ms: u32, records: &[(u32, u16)], stop_offset: u32) ->
     data.extend([0x43, 0, 0, 21, 0, 3, 253, 4, 0x86, 0, 1, 0, 1, 1, 0, 3]);
     data.extend((FIT_START + stop_offset).to_le_bytes());
     data.extend([0, 4]);
+    fit_file(&data)
+}
+
+fn fit_file(data: &[u8]) -> Vec<u8> {
     let mut bytes = vec![12, 0x20, 0, 0];
     bytes.extend((data.len() as u32).to_le_bytes());
     bytes.extend(b".FIT");
     bytes.extend(data);
     bytes.extend(checksum(&bytes).to_le_bytes());
     bytes
+}
+
+#[test]
+fn execution_ftp_prefers_zones_then_session_threshold_and_ignores_torque_effectiveness() {
+    const THRESHOLD_POWER: u8 = 45;
+    const AVG_LEFT_TORQUE_EFFECTIVENESS: u8 = 101;
+    const SESSION_WATTS: u16 = 275;
+    const ZONES_WATTS: u16 = 250;
+    const LEFT_TORQUE_RAW: u8 = 160; // 80% at scale 2
+    const FIT_START: u32 = 1_136_160_000;
+    const DURATION_MS: u32 = 1000;
+    for threshold in [SESSION_WATTS, u16::MAX] {
+        // file_id: activity, session: start_time, total_elapsed_time, sport, FTP and torque.
+        let mut data = vec![0x40, 0, 0, 0, 0, 1, 0, 1, 0, 0, 4];
+        data.extend([0x41, 0, 0, 18, 0, 5, 2, 4, 0x86, 7, 4, 0x86, 5, 1, 0]);
+        data.extend([THRESHOLD_POWER, 2, 0x84]);
+        data.extend([AVG_LEFT_TORQUE_EFFECTIVENESS, 1, 0x02, 1]);
+        data.extend(FIT_START.to_le_bytes());
+        data.extend(DURATION_MS.to_le_bytes());
+        data.push(2); // cycling
+        data.extend(threshold.to_le_bytes());
+        data.push(LEFT_TORQUE_RAW);
+        data.extend([0x42, 0, 0, 20, 0, 1, 253, 4, 0x86, 2]); // record: timestamp
+        data.extend(FIT_START.to_le_bytes());
+        let decoded = decode_activity(&fit_file(&data)).unwrap();
+        let expected = (threshold == SESSION_WATTS).then_some(f64::from(SESSION_WATTS));
+        assert_eq!(decoded.execution_ftp_watts, expected);
+
+        data.extend([0x43, 0, 0, 7, 0, 1, 3, 2, 0x84, 3]); // zones_target.functional_threshold_power
+        data.extend(ZONES_WATTS.to_le_bytes());
+        let decoded = decode_activity(&fit_file(&data)).unwrap();
+        assert_eq!(decoded.execution_ftp_watts, Some(f64::from(ZONES_WATTS)));
+    }
 }
 
 #[test]

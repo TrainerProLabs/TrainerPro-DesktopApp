@@ -4,6 +4,7 @@
 //! validates bytes and exposes the standard activity subset without provider,
 //! storage, timezone or sample-support policy dependencies.
 
+mod compare;
 mod crc;
 mod decode;
 mod instructions;
@@ -11,6 +12,7 @@ pub use instructions::{FitInstructionStep, FitInstructionTarget, FitInstructions
 mod encode;
 mod profile;
 
+pub use compare::equivalent_recording;
 pub use crc::checksum;
 pub use decode::{
     decode_activity, DecodedActivity, DecodedLap, DecodedRecord, FitDecodeError, FitSensor,

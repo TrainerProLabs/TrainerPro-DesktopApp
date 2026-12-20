@@ -10,8 +10,9 @@ use fitparser::{
     Value,
 };
 use serde::{Deserialize, Serialize};
+use std::borrow::Cow;
 
-pub const FIT_DECODER_VERSION: &str = "tp-fit-activity/9;fitparser/0.11.0";
+pub const FIT_DECODER_VERSION: &str = "tp-fit-activity/10;fitparser/0.11.0";
 const MIN_HEADER_SIZE: usize = 12;
 const CRC_HEADER_SIZE: usize = 14;
 const CRC_SIZE: usize = 2;
@@ -23,7 +24,7 @@ const MAX_MESSAGES: usize = 500_000;
 // Retain late timestamps verbatim; consumers must clip calculations to the session.
 const MAX_TERMINAL_TIMESTAMP_EXCESS_SECONDS: f64 = 60.0;
 const RUNNING_STEPS_PER_CYCLE: f64 = 2.0;
-const TIMESTAMP: u8 = 253;
+pub(super) const TIMESTAMP: u8 = 253;
 const MILLISECONDS_PER_SECOND: f64 = 1000.0;
 const SPORT_RUNNING: f64 = 1.0;
 // Sessions without cycling or running semantics: gym, class and catch-all profiles.
@@ -344,14 +345,19 @@ fn summary(message: &FitDataMessage, lap: bool) -> FitSummary {
     }
 }
 
-/// Decode exactly one CRC-validated FIT activity. No partial result on failure.
-/// Unknown messages are skipped; packed components, developer measurements, GPS,
-/// serial numbers and separate HR streams are not part of this activity view.
-/// Record timestamps must increase strictly and remain within session elapsed
-/// duration plus at most 60 seconds of terminal excess. Equal timestamps are not
-/// merged or assigned invented subsecond offsets; terminal values never extend
-/// the declared duration. Failures expose fixed codes through [`FitDecodeError::code`].
-pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> {
+/// The raw message layer shared by activity decoding and full-field comparison.
+/// Only timestamps are expanded. Definition details are retained for callers
+/// that need to reject fields fitparser cannot represent unambiguously.
+pub(super) struct FitStream<'a> {
+    bytes: Cow<'a, [u8]>,
+    position: usize,
+    processor: FitStreamProcessor,
+    base_timestamp: Option<u32>,
+    messages: usize,
+    crc_seen: bool,
+}
+
+fn validated_envelope(bytes: &[u8]) -> Result<Cow<'_, [u8]>, FitDecodeError> {
     use FitDecodeError::*;
     if bytes.len() > MAX_BYTES {
         return Err(LimitExceeded);
@@ -381,20 +387,97 @@ pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> 
     // opaque and validate the CRC over the entire original file. Only then
     // adapt the envelope to a legacy header; message bytes remain unchanged.
     // https://github.com/garmin/fit-cpp-sdk/blob/main/src/fit_decode.cpp
-    let mut normalized;
-    let bytes = if header_size != MIN_HEADER_SIZE && header_size != CRC_HEADER_SIZE {
-        normalized = Vec::with_capacity(MIN_HEADER_SIZE + data_size + CRC_SIZE);
-        normalized.extend_from_slice(&bytes[..MIN_HEADER_SIZE]);
-        normalized[0] = MIN_HEADER_SIZE as u8;
-        normalized.extend_from_slice(&bytes[header_size..bytes.len() - CRC_SIZE]);
-        let crc = super::checksum(&normalized);
-        normalized.extend_from_slice(&crc.to_le_bytes());
-        normalized.as_slice()
-    } else {
-        bytes
-    };
-    let mut processor = FitStreamProcessor::new();
-    let mut remaining = bytes;
+    if header_size == MIN_HEADER_SIZE || header_size == CRC_HEADER_SIZE {
+        return Ok(Cow::Borrowed(bytes));
+    }
+    let mut normalized = Vec::with_capacity(MIN_HEADER_SIZE + data_size + CRC_SIZE);
+    normalized.extend_from_slice(&bytes[..MIN_HEADER_SIZE]);
+    normalized[0] = MIN_HEADER_SIZE as u8;
+    normalized.extend_from_slice(&bytes[header_size..bytes.len() - CRC_SIZE]);
+    let crc = super::checksum(&normalized);
+    normalized.extend_from_slice(&crc.to_le_bytes());
+    Ok(Cow::Owned(normalized))
+}
+
+impl<'a> FitStream<'a> {
+    pub(super) fn new(bytes: &'a [u8]) -> Result<Self, FitDecodeError> {
+        Ok(Self {
+            bytes: validated_envelope(bytes)?,
+            position: 0,
+            processor: FitStreamProcessor::new(),
+            base_timestamp: None,
+            messages: 0,
+            crc_seen: false,
+        })
+    }
+
+    pub(super) fn next(&mut self) -> Result<Option<(FitObject, &[u8])>, FitDecodeError> {
+        use FitDecodeError::*;
+        let remaining = &self.bytes[self.position..];
+        if remaining.is_empty() {
+            return if self.crc_seen {
+                Ok(None)
+            } else {
+                Err(InvalidEncoding)
+            };
+        }
+        let (rest, object) = self
+            .processor
+            .deserialize_next(remaining)
+            .map_err(|_| InvalidEncoding)?;
+        if rest.len() >= remaining.len() {
+            return Err(InvalidEncoding);
+        }
+        let wire = &remaining[..remaining.len() - rest.len()];
+        self.position += wire.len();
+        match &object {
+            FitObject::Crc(_) => self.crc_seen = true,
+            FitObject::DataMessage(_) => {
+                self.messages += 1;
+                if self.messages > MAX_MESSAGES {
+                    return Err(LimitExceeded);
+                }
+            }
+            _ => {}
+        }
+        Ok(Some((object, wire)))
+    }
+
+    pub(super) fn expand_timestamp(
+        &mut self,
+        message: &mut FitDataMessage,
+    ) -> Result<(), FitDecodeError> {
+        use FitDecodeError::InvalidCompressedTimestamp;
+        if let Some(time) = timestamp(message, TIMESTAMP) {
+            self.base_timestamp = Some(time);
+        }
+        if let Some(offset) = message.time_offset() {
+            let base = self.base_timestamp.ok_or(InvalidCompressedTimestamp)?;
+            let offset = u32::from(offset);
+            let time = (base & !COMPRESSED_TIMESTAMP_MASK) + offset;
+            let time = if offset < base & COMPRESSED_TIMESTAMP_MASK {
+                time.checked_add(COMPRESSED_TIMESTAMP_PERIOD)
+                    .ok_or(InvalidCompressedTimestamp)?
+            } else {
+                time
+            };
+            message.fields_mut().insert(TIMESTAMP, Value::UInt32(time));
+            self.base_timestamp = Some(time);
+        }
+        Ok(())
+    }
+}
+
+/// Decode exactly one CRC-validated FIT activity. No partial result on failure.
+/// Unknown messages are skipped; packed components, developer measurements, GPS,
+/// serial numbers and separate HR streams are not part of this activity view.
+/// Record timestamps must increase strictly and remain within session elapsed
+/// duration plus at most 60 seconds of terminal excess. Equal timestamps are not
+/// merged or assigned invented subsecond offsets; terminal values never extend
+/// the declared duration. Failures expose fixed codes through [`FitDecodeError::code`].
+pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> {
+    use FitDecodeError::*;
+    let mut stream = FitStream::new(bytes)?;
     let mut session = None;
     let mut files = 0;
     let mut workout = None;
@@ -405,101 +488,66 @@ pub fn decode_activity(bytes: &[u8]) -> Result<DecodedActivity, FitDecodeError> 
     let mut laps = Vec::new();
     let mut events = Vec::new();
     let mut devices = Vec::new();
-    let mut base_timestamp: Option<u32> = None;
-    let mut crc_seen = false;
-    let mut messages = 0;
-    while !remaining.is_empty() {
-        let (rest, object) = processor
-            .deserialize_next(remaining)
-            .map_err(|_| InvalidEncoding)?;
-        if rest.len() >= remaining.len() {
-            return Err(InvalidEncoding);
-        }
-        remaining = rest;
-        match object {
-            FitObject::Crc(_) => crc_seen = true,
-            FitObject::DataMessage(mut message) => {
-                messages += 1;
-                if messages > MAX_MESSAGES {
-                    return Err(LimitExceeded);
+    while let Some((object, _)) = stream.next()? {
+        if let FitObject::DataMessage(mut message) = object {
+            stream.expand_timestamp(&mut message)?;
+            match message.global_message_number() {
+                MSG_FILE_ID => {
+                    files += 1;
+                    if number(&message, FILE_ID_TYPE) != Some(f64::from(FILE_TYPE_ACTIVITY)) {
+                        return Err(UnsupportedActivity);
+                    }
                 }
-                if let Some(time) = timestamp(&message, TIMESTAMP) {
-                    base_timestamp = Some(time);
+                MSG_USER_PROFILE => {
+                    rider_weight_kg =
+                        number(&message, USER_PROFILE_WEIGHT).map(|w| w / WEIGHT_SCALE);
                 }
-                if let Some(offset) = message.time_offset() {
-                    let base = base_timestamp.ok_or(InvalidCompressedTimestamp)?;
-                    let offset = u32::from(offset);
-                    let time = (base & !COMPRESSED_TIMESTAMP_MASK) + offset;
-                    let time = if offset < base & COMPRESSED_TIMESTAMP_MASK {
-                        time.checked_add(COMPRESSED_TIMESTAMP_PERIOD)
-                            .ok_or(InvalidCompressedTimestamp)?
-                    } else {
-                        time
-                    };
-                    message.fields_mut().insert(TIMESTAMP, Value::UInt32(time));
-                    base_timestamp = Some(time);
+                MSG_ZONES_TARGET => {
+                    execution_ftp_watts = number(&message, ZONES_TARGET_FTP);
                 }
-                match message.global_message_number() {
-                    MSG_FILE_ID => {
-                        files += 1;
-                        if number(&message, FILE_ID_TYPE) != Some(f64::from(FILE_TYPE_ACTIVITY)) {
-                            return Err(UnsupportedActivity);
-                        }
-                    }
-                    MSG_USER_PROFILE => {
-                        rider_weight_kg =
-                            number(&message, USER_PROFILE_WEIGHT).map(|w| w / WEIGHT_SCALE);
-                    }
-                    MSG_ZONES_TARGET => {
-                        execution_ftp_watts = number(&message, ZONES_TARGET_FTP);
-                    }
-                    MSG_WORKOUT => {
-                        workout = Some(message);
-                    }
-                    MSG_WORKOUT_STEP => {
-                        const MAX_WORKOUT_STEPS: usize = 10_000;
-                        if steps.len() >= MAX_WORKOUT_STEPS {
-                            return Err(LimitExceeded);
-                        }
-                        steps.push(message);
-                    }
-                    MSG_SESSION => {
-                        if session.replace(message).is_some() {
-                            return Err(UnsupportedActivity);
-                        }
-                    }
-                    MSG_RECORD => {
-                        if records.len() >= MAX_RECORDS {
-                            return Err(LimitExceeded);
-                        }
-                        records.push(message);
-                    }
-                    MSG_LAP => laps.push(message),
-                    MSG_DEVICE_INFO => {
-                        if devices.len() >= MAX_SENSORS {
-                            return Err(LimitExceeded);
-                        }
-                        devices.push(message);
-                    }
-                    MSG_EVENT if number(&message, EVENT_EVENT) == Some(f64::from(EVENT_TIMER)) => {
-                        events.push(message)
-                    }
-                    // Register developer field types so the binary parser can consume them.
-                    // Field-description messages have no date/time fields; no local timezone
-                    // conversion or general profile/component expansion is invoked.
-                    MSG_FIELD_DESCRIPTION => {
-                        processor
-                            .decode_message(message)
-                            .map_err(|_| InvalidEncoding)?;
-                    }
-                    _ => {}
+                MSG_WORKOUT => {
+                    workout = Some(message);
                 }
+                MSG_WORKOUT_STEP => {
+                    const MAX_WORKOUT_STEPS: usize = 10_000;
+                    if steps.len() >= MAX_WORKOUT_STEPS {
+                        return Err(LimitExceeded);
+                    }
+                    steps.push(message);
+                }
+                MSG_SESSION => {
+                    if session.replace(message).is_some() {
+                        return Err(UnsupportedActivity);
+                    }
+                }
+                MSG_RECORD => {
+                    if records.len() >= MAX_RECORDS {
+                        return Err(LimitExceeded);
+                    }
+                    records.push(message);
+                }
+                MSG_LAP => laps.push(message),
+                MSG_DEVICE_INFO => {
+                    if devices.len() >= MAX_SENSORS {
+                        return Err(LimitExceeded);
+                    }
+                    devices.push(message);
+                }
+                MSG_EVENT if number(&message, EVENT_EVENT) == Some(f64::from(EVENT_TIMER)) => {
+                    events.push(message)
+                }
+                // Register developer field types so the binary parser can consume them.
+                // Field-description messages have no date/time fields; no local timezone
+                // conversion or general profile/component expansion is invoked.
+                MSG_FIELD_DESCRIPTION => {
+                    stream
+                        .processor
+                        .decode_message(message)
+                        .map_err(|_| InvalidEncoding)?;
+                }
+                _ => {}
             }
-            _ => {}
         }
-    }
-    if !crc_seen {
-        return Err(InvalidEncoding);
     }
     let session = session.ok_or(UnsupportedActivity)?;
     if files != 1 || records.is_empty() {
