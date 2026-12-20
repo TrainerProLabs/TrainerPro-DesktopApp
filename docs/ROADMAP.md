@@ -11,8 +11,8 @@ Manual checks below remain open until supported by live evidence.
 
 - Validate Zwift Ride controls on physical hardware, including pairing, button
   mappings, interrupted holds, recovery, and firmware compatibility.
-- Verify Player and HUD switching on macOS with BIKE SHIFT right steering
-  and Ride B during windowed and full-screen video playback.
+- Verify the [macOS button mappings](SPEC.md#devices) on a physical KICKR
+  BIKE SHIFT and Zwift Ride during windowed and full-screen video playback.
 - Verify the estimated speed/distance Settings option in packaged TrainerPro QA.
 - Run the [mini HUD finish and cues](../backend/tests/e2e/scenarios/mini-hud-finish-and-cues.md)
   scenario in packaged TrainerPro QA; the HUD caption resize, the

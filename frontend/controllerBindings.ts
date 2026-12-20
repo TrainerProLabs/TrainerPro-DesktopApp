@@ -8,17 +8,17 @@ interface ControllerBinding {
 
 const bindings: Record<ControllerProfile, ControllerBinding> = {
   wahoo_virtual_bike: {
-    pauseResume: "left_steer",
-    switchView: isMac ? "right_steer" : null,
+    pauseResume: isMac ? "right_down" : "left_steer",
+    switchView: isMac ? "right_up" : null,
     help: isMac
-      ? "Left steering to pause or resume · Right steering to switch between Player and HUD"
+      ? "Right top front to switch between Player and HUD · Right top rear to pause or resume"
       : "Left steering to pause or resume",
   },
   zwift_ride: {
-    pauseResume: "a",
-    switchView: isMac ? "b" : null,
+    pauseResume: isMac ? "b" : "a",
+    switchView: isMac ? "y" : null,
     help: isMac
-      ? "Press A to pause or resume · B to switch between Player and HUD"
+      ? "Y (top) to switch between Player and HUD · B (bottom) to pause or resume"
       : "Press A to pause or resume",
   },
 };

@@ -78,11 +78,20 @@ trainer input without automatic fallback. Disconnecting or forgetting the active
 paired controller disables input; disconnect retains its pairing. Forgetting an
 inactive pairing leaves trainer controls active.
 
-Wahoo left steering and Ride A pause or resume the workout in the visible
-Player or mini HUD. On macOS, Wahoo right steering and Ride B switch between
-the Player and [mini HUD](#mini-hud) while riding or paused. Other buttons are
-unassigned. Controller loss leaves the ride running. A held button must be
-released before another press can act.
+On macOS, riders can use both controls with their right hand while riding or
+paused. The front or upper button corresponds to the default position of
+the [mini HUD](#mini-hud) in the upper-right corner.
+
+| Action | Wahoo KICKR BIKE SHIFT | Zwift Ride |
+|---|---|---|
+| Switch Player ↔ HUD | Right top front | Y (top) |
+| Pause or resume | Right top rear | B (bottom) |
+
+On Windows, Wahoo left steering and Ride A pause or resume the workout in
+the visible Player or mini HUD. All other buttons on each platform are
+unassigned, including the directional pad and gear shifters. Controller
+loss leaves the ride running. A held button must be released before another
+press can act.
 Protocol support targets BIKE SHIFT and Ride firmware 1.2.0. Bridged or
 separate-side Ride connections, music controls, and virtual shifting are
 excluded. Simulators implement the same device contracts but do not establish
