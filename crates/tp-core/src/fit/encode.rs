@@ -1478,7 +1478,11 @@ mod tests {
             "2.86 × 10 rounded"
         );
         assert_eq!(s.uint(p::SESSION_INTENSITY_FACTOR), 828, "0.828 × 1000");
-        assert_eq!(s.uint(p::SESSION_THRESHOLD_POWER), 250, "FTP");
+        // Check the wire profile independently of the shared encoder/decoder constants.
+        const THRESHOLD_POWER: u8 = 45;
+        const AVG_LEFT_TORQUE_EFFECTIVENESS: u8 = 101;
+        assert_eq!(s.raw(THRESHOLD_POWER).unwrap(), 250_u16.to_le_bytes());
+        assert!(!s.has(AVG_LEFT_TORQUE_EFFECTIVENESS));
     }
 
     #[test]
