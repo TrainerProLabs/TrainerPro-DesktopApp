@@ -175,11 +175,7 @@ pub(super) fn decode(
     });
     let declared_step_count = workout.and_then(|w| index(w, WORKOUT_STEP_COUNT));
     let mut limitations=vec!["Embedded FIT instructions are a recorded representation, not the original workout document or proof of a scheduled occurrence.".into()];
-    if declared_step_count.map(usize::from) != Some(decoded.len())
-        || decoded.iter().enumerate().any(|(position, step)| {
-            !step.supported || step.index.map(usize::from) != Some(position)
-        })
-    {
+    if !complete_steps(declared_step_count, &decoded) {
         limitations.push("Instructions contain missing, duplicate, out-of-order, or unsupported steps; target interpretation is limited.".into());
     }
     Some(FitInstructions {
@@ -188,6 +184,14 @@ pub(super) fn decode(
         steps: decoded,
         limitations,
     })
+}
+
+pub(super) fn complete_steps(declared: Option<u16>, steps: &[FitInstructionStep]) -> bool {
+    declared.map(usize::from) == Some(steps.len())
+        && steps
+            .iter()
+            .enumerate()
+            .all(|(i, step)| step.supported && step.index.map(usize::from) == Some(i))
 }
 
 fn custom_intensity_bounds(step: &FitDataMessage) -> Option<(f64, f64)> {
