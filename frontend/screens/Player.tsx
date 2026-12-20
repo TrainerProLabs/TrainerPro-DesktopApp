@@ -17,7 +17,7 @@ import {
 import { createCadencePacer, prefersReducedMotion } from "../cadenceNag";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { playerActions, useControllerPauseResume } from "./Player.actions";
+import { playerActions, useControllerActions } from "./Player.actions";
 import { useIntervalClock } from "../intervalClock";
 
 const STATS_KEY = "trainerpro.player.stats";
@@ -67,7 +67,7 @@ export default function Player({ workout }: { workout: PlayerWorkoutProfile | nu
     pushToast,
     clearRideTimeline,
   } = useStore();
-  useControllerPauseResume(settlePlayerAction);
+  useControllerActions("player", settlePlayerAction);
 
   /** Both clocks show elapsed by default; clicking one toggles it to remaining.
       The interval clock's direction is shared with the mini HUD. */

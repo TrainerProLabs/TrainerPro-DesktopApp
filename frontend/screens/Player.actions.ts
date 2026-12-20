@@ -56,15 +56,24 @@ export const playerActions = {
   setCadenceNagEnabled: (enabled: boolean) => runPlayerAction(() => saveCadenceNagEnabled(enabled)),
 };
 
-/** Both windows receive button events. Only the visible Player or HUD acts. */
-export function useControllerPauseResume(settle: (action: Promise<void>) => void) {
+/** Both windows receive presses. Pause belongs to the visible one. Only the
+    Player stays mounted through a switch, so it tracks the switch button's
+    press and release even when the HUD opens or closes between them. */
+export function useControllerActions(view: "player" | "hud", settle: (action: Promise<void>) => void) {
   useEffect(() => {
     let disposed = false;
-    const input = createControllerInputHandler(() => {
+    function pauseResume() {
       const phase = useStore.getState().player?.phase;
       if (phase === "riding") settle(playerActions.pauseRide());
       else if (phase === "paused") settle(playerActions.resumeRide());
-    });
+    }
+    function switchView() {
+      const player = useStore.getState().player;
+      if (player?.phase === "riding" || player?.phase === "paused") {
+        settle(runPlayerAction(() => ipc.switchPlayerView(player.workout_session_id)));
+      }
+    }
+    const input = createControllerInputHandler(pauseResume, view === "player" ? switchView : undefined);
     const subscription = listen<ControllerInputEvent>("controller_input", ({ payload }) => {
       if (!disposed) input(payload, document.visibilityState === "visible");
     });
@@ -72,5 +81,5 @@ export function useControllerPauseResume(settle: (action: Promise<void>) => void
       disposed = true;
       void subscription.then((unlisten) => unlisten());
     };
-  }, [settle]);
+  }, [view, settle]);
 }

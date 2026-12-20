@@ -79,8 +79,10 @@ paired controller disables input; disconnect retains its pairing. Forgetting an
 inactive pairing leaves trainer controls active.
 
 Wahoo left steering and Ride A pause or resume the workout in the visible
-Player or mini HUD. Other buttons are unassigned. Controller loss leaves the
-ride running. A held button must be released before another press can act.
+Player or mini HUD. On macOS, Wahoo right steering and Ride B switch between
+the Player and [mini HUD](#mini-hud) while riding or paused. Other buttons are
+unassigned. Controller loss leaves the ride running. A held button must be
+released before another press can act.
 Protocol support targets BIKE SHIFT and Ride firmware 1.2.0. Bridged or
 separate-side Ride connections, music controls, and virtual shifting are
 excluded. Simulators implement the same device contracts but do not establish
@@ -143,6 +145,14 @@ Amber marks something the rider changed (pause, intensity, ERG off), red marks
 a sensor problem, and the zone colour appears only on the power number.
 Escape, `m`, a double-click, or the bar's back button closes the HUD and
 brings the main window back.
+
+On macOS the first handlebar switch from the Player reveals whatever is
+behind it. Switching from the HUD to the Player remembers the frontmost
+external app and the HUD position for the return press. macOS chooses which
+window of that app comes forward. If the app has quit or macOS declines
+activation, the HUD stays over the underlying windows.
+The HUD can join full-screen video Spaces. Switching leaves playback and
+the ride untouched. An explicitly hidden HUD stays hidden.
 
 ### Cadence nagger
 

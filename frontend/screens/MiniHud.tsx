@@ -12,7 +12,7 @@ import { useStore } from "../state";
 import { ExpandIcon } from "../components/MetricIcons";
 import { HUD_DONE_HOLD_S, hudGridColumns, hudView, type HudCell } from "../miniHud";
 import { useIntervalClock } from "../intervalClock";
-import { playerActions, useControllerPauseResume } from "./Player.actions";
+import { playerActions, useControllerActions } from "./Player.actions";
 import { prefersReducedMotion } from "../cadenceNag";
 
 /** How long an action error stays in the bar slot. */
@@ -191,7 +191,7 @@ export default function MiniHud() {
       errorTimer.current = window.setTimeout(() => setError(null), ERROR_DISPLAY_MS);
     });
   }, []);
-  useControllerPauseResume(act);
+  useControllerActions("hud", act);
 
   function backToPlayer() {
     void ipc.closeMiniHud().catch(() => undefined);
