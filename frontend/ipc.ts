@@ -412,7 +412,10 @@ export const ipc = {
   endRide: () => invoke<ActivitySummary>("end_ride"),
   clearRide: () => invoke<void>("clear_ride"),
   getPlayerState: () => invoke<PlayerState | null>("get_player_state"),
-  /** Show the mini HUD window and minimize the main window. */
+  /** On macOS, switch between the Player and the app beneath the HUD. */
+  switchPlayerView: (workoutSessionId: string) =>
+    invoke<void>("switch_player_view", { workoutSessionId }),
+  /** Show the mini HUD window and hide the main window. */
   openMiniHud: () => invoke<void>("open_mini_hud"),
   /** Close the mini HUD window and bring the main window back. */
   closeMiniHud: () => invoke<void>("close_mini_hud"),
@@ -467,7 +470,7 @@ export function fmtDuration(totalS: number): string {
   return (h > 0 ? `${h}:` : "") + `${mm}:${String(s).padStart(2, "0")}`;
 }
 
+export const isMac = navigator.platform.toUpperCase().includes("MAC");
+
 /** Platform-appropriate label for revealing a file in the OS file manager. */
-export const revealLabel = navigator.platform.toUpperCase().includes("MAC")
-  ? "Reveal in Finder"
-  : "Show in Explorer";
+export const revealLabel = isMac ? "Reveal in Finder" : "Show in Explorer";

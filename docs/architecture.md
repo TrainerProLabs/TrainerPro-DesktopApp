@@ -123,8 +123,11 @@ Wahoo input uses the FTMS notification pump; the Controller never owns or retrie
 that peripheral. Ride owns its direct BLE lifecycle. Source metadata travels in
 the owner state stream. Transient input carries its generation. A held button
 stays blocked across a disconnect until the current generation reports a
-release. The Player and mini HUD share button mappings and dispatch a press
-only in the visible window.
+release. The Player and mini HUD share button mappings. Only the visible
+window dispatches pause/resume. On macOS the Player stays mounted across HUD
+creation and dismissal, so it alone tracks the view switch button. The HUD
+backend checks the live session and window visibility on the main thread and
+handles the round trip to the previous app.
 
 The pure engine consumes runtime-supplied events and returns actions. The runtime
 owns ticks, trainer effects, keep-alive, measurement aggregation, journal writes,

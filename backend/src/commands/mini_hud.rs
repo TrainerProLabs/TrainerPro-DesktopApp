@@ -20,6 +20,9 @@ use tauri::{
 
 use crate::app_error::AppError;
 
+#[cfg(target_os = "macos")]
+pub(crate) mod macos;
+
 type R<T> = Result<T, AppError>;
 
 /// Window label of the HUD; the capability file grants it the same
@@ -64,12 +67,17 @@ fn window_error(e: tauri::Error) -> AppError {
 /// HUD takes over controller pause/resume while the main window is hidden.
 #[tauri::command]
 pub async fn open_mini_hud<Rt: Runtime>(app: AppHandle<Rt>) -> R<()> {
+    show_hud(app, None, true)
+}
+
+fn show_hud<Rt: Runtime>(app: AppHandle<Rt>, parked: Option<(f64, f64)>, focus: bool) -> R<()> {
     match app.get_webview_window(HUD_WINDOW_LABEL) {
         Some(hud) => {
             hud.show().map_err(window_error)?;
             hud.set_focus().map_err(window_error)?;
         }
         None => {
+            // Assign the HUD to full-screen Spaces before AppKit orders it in.
             let mut builder = WebviewWindowBuilder::new(
                 &app,
                 HUD_WINDOW_LABEL,
@@ -83,18 +91,25 @@ pub async fn open_mini_hud<Rt: Runtime>(app: AppHandle<Rt>) -> R<()> {
             .decorations(false)
             .transparent(true)
             .shadow(false)
+            .visible(!cfg!(target_os = "macos"))
+            .focused(focus)
             .always_on_top(true)
             .visible_on_all_workspaces(true)
             .skip_taskbar(true);
-            if let Some((x, y)) = top_right_position(&app) {
+            if let Some((x, y)) = parked.or_else(|| top_right_position(&app)) {
                 builder = builder.position(x, y);
             }
             let hud = builder.build().map_err(window_error)?;
+            #[cfg(target_os = "macos")]
+            hud.with_webview(move |webview| macos::show_overlay(webview, focus))
+                .map_err(window_error)?;
             // Closed by any other route (Cmd+W, the OS): the main window
             // must come back or the app would seem to have vanished.
             let handle = app.clone();
             hud.on_window_event(move |event| {
                 if let WindowEvent::Destroyed = event {
+                    #[cfg(target_os = "macos")]
+                    macos::close_overlay();
                     show_main_window(&handle);
                 }
             });

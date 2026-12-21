@@ -16,8 +16,8 @@ const BUTTONS_IN_SNAPSHOT_ORDER: [ControllerButton; 12] = [
     LeftShiftUp,
     LeftSteer,
     RightBrake,
-    RightDown,
-    RightUp,
+    RightDown, // Right top rear (bit 7)
+    RightUp,   // Right top front (bit 8)
     RightShiftDown,
     RightShiftUp,
     RightSteer,
@@ -76,6 +76,25 @@ mod tests {
         );
         assert_eq!(decode_button_report(&[0xff, 0x0f, 1]), None);
         assert_eq!(decode_button_report(&[]), None);
+    }
+
+    #[test]
+    fn right_hood_buttons_match_in_events_and_snapshots() {
+        // The right hood reports rear before front, opposite to the left hood.
+        let front = [0xff, 0x0f, 0, 0, 0, 0, 0, 0, 0, 0, 0x81, 0, 0, 0];
+        let rear = [0xff, 0x0f, 0, 0, 0, 0, 0, 0, 0, 0x81, 0, 0, 0, 0];
+        for (button, event, snapshot) in [
+            (RightUp, [0x00, 0x01, 0x81], front),
+            (RightDown, [0x80, 0x00, 0x81], rear),
+        ] {
+            assert_eq!(decode_button_report(&event), Some(vec![(button, true)]));
+            let pressed: Vec<_> = decode_button_report(&snapshot)
+                .unwrap()
+                .into_iter()
+                .filter(|(_, down)| *down)
+                .collect();
+            assert_eq!(pressed, vec![(button, true)]);
+        }
     }
 
     #[test]

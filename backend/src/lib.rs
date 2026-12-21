@@ -111,6 +111,8 @@ pub fn register<Rt: Runtime>(builder: tauri::Builder<Rt>) -> tauri::Builder<Rt> 
             commands::player::get_player_state,
             commands::player::get_player_workout_profile,
             commands::mini_hud::open_mini_hud,
+            #[cfg(target_os = "macos")]
+            commands::mini_hud::macos::switch_player_view,
             commands::mini_hud::close_mini_hud,
             commands::mini_hud::hide_mini_hud,
             commands::mini_hud::set_mini_hud_layout,
